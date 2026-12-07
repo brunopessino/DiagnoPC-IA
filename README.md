@@ -1,0 +1,137 @@
+# DiagnoPC IA — triagem de computadores com medições automáticas e IA
+
+Evolução do [DiagnoPC](https://github.com/brunopessino/DiagnoPC), meu sistema especialista acadêmico (UVA).
+O DiagnoPC IA **mede sozinho a saúde do computador**, **entende o problema descrito com as palavras da pessoa** usando IA (Gemini, da Google) e mantém as **13 regras originais** como a parte que garante a segurança do diagnóstico.
+
+> **Princípio do projeto:** a IA ajuda a entender e a explicar, mas **quem decide o encaminhamento são as regras**. Tudo o que a IA devolve é conferido pelo código antes de ser usado.
+
+## O que mudou em relação ao DiagnoPC original
+
+| | DiagnoPC (A4) | DiagnoPC IA |
+|---|---|---|
+| Entrada | Perguntas sim / não / não sei | Medições automáticas + relato livre + perguntas só do que falta |
+| Saúde do hardware | Não mede | RAM, processador, disco, SMART, desligamentos inesperados, inicialização, bateria, internet e temperaturas |
+| IA | Não usa | Gemini (plano gratuito), com validação e filtro de segurança |
+| Decisão | Motor de regras | **O mesmo motor**, sem nenhuma alteração |
+| Computador que não liga | Perguntas | Continua com as perguntas |
+
+Os arquivos `base_conhecimento.py`, `inferencia.py`, `executar.py` e `casos.py` foram copiados do DiagnoPC **sem mudanças**, e os 19 testes originais continuam passando.
+
+## Como funciona
+
+```text
+1. Medições automáticas  ──►  fatos confirmados + evidências (dicas)
+2. Relato livre          ──►  IA traduz para fatos  ──►  código valida  ──►  pessoa confirma
+3. Perguntas sim/não/não sei, só do que ainda falta (com as dicas das medições)
+4. Motor de regras original decide o encaminhamento
+5. IA explica causas prováveis e passos  ──►  código remove passos inseguros
+6. Relatório completo (opcional) em relatorios/
+```
+
+**Ordem de confiança** quando duas fontes falam do mesmo fato: medição clara → resposta da pessoa → leitura da IA. A IA nunca sobrescreve uma medição.
+
+## Medições automáticas
+
+| Medição | Como é lida | Administrador? | Uso |
+|---|---|---|---|
+| Memória RAM | `psutil` | não | fato `memoria_no_limite` (≥ 90% sim, ≤ 60% não) |
+| Processador (média de 2 s) | `psutil` | não | informação para a análise |
+| Espaço livre no disco | `shutil` | não | fato `disco_quase_cheio` (< 10% ou < 10 GB) |
+| Tempo ligado | `psutil` | não | alerta acima de 7 dias |
+| Saúde dos discos (SMART) | `Get-PhysicalDisk` | não | fato `disco_alertas_ruidos` se Warning/Unhealthy |
+| Erros de leitura/gravação | `Get-StorageReliabilityCounter` | **sim** | fato `disco_alertas_ruidos` se houver erros |
+| Desligamentos inesperados (30 dias) | Evento 41 do Kernel-Power | não | evidência para `desliga_sozinho` |
+| Duração da inicialização | Evento 100 (Diagnostics-Performance) | **sim** | evidência para `inicializacao_lenta` |
+| Programas na inicialização | `Win32_StartupCommand` | não | evidência para `inicializacao_lenta` |
+| Bateria | `psutil` + WMI | às vezes | alerta abaixo de 60% da capacidade original |
+| Internet | conexão com 1.1.1.1 / 8.8.8.8 + DNS | não | indica a categoria Rede |
+| Temperaturas | [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) | o LHM pede | fato `aquecimento_ou_ruido` (CPU ≥ 95 °C ou GPU ≥ 90 °C) |
+
+Uma medição só **confirma** um fato quando é clara. Quando é só uma pista, vira **evidência** e aparece junto da pergunta. Exemplo: o evento 41 também aparece quando alguém segura o botão de energia, então o sistema mostra a contagem e a pessoa confirma. Todos os limites ficam em `LIMITES`, no arquivo `src/fatos_automaticos.py`.
+
+## Segurança e privacidade
+
+- **Validação da IA** (`src/ia/validacao.py`): fatos, categorias e valores que não existem na base são descartados; textos têm tamanho máximo.
+- **Filtro de passos inseguros:** passos como abrir o gabinete ou a fonte, formatar, desfragmentar, mexer na BIOS ou no registro são removidos, e o sistema avisa quantos removeu. Com suspeita de falha no disco, também saem os passos que gravam no disco (limpeza, instalação, atualização), seguindo a política de prioridade do DiagnoPC.
+- **Relato isolado no prompt:** o texto da pessoa vai entre marcadores, e o prompt manda ignorar instruções escritas dentro dele.
+- **Chave fora do código:** a chave fica na variável `GEMINI_API_KEY` (ou no arquivo `.env`, que está no `.gitignore`) e vai no cabeçalho da requisição, nunca na URL.
+- **Privacidade:** para a IA vão só o relato e o resumo das medições. Nome do computador, nome de usuário e arquivos nunca são enviados. No plano gratuito, a Google pode usar o conteúdo enviado para melhorar os produtos dela, então **não escreva dados pessoais no relato**.
+- **Sem driver próprio:** o DiagnoPC IA não instala nada. As temperaturas só são lidas se a pessoa abrir o LibreHardwareMonitor. Use uma versão recente, que usa o driver PawnIO no lugar do antigo WinRing0, marcado como vulnerável pelo Windows Defender.
+- **Funciona sem IA:** sem chave, sem internet ou sem cota, o diagnóstico continua só com medições e regras.
+
+## Instalação (Windows)
+
+1. Instale o [Python 3.8 ou mais novo](https://www.python.org/downloads/) marcando **"Add python.exe to PATH"**.
+2. Baixe este repositório e abra um terminal dentro da pasta.
+3. Instale a dependência:
+   ```bash
+   pip install -r requirements.txt
+   ```
+4. **Chave da IA (gratuita):** crie em [aistudio.google.com](https://aistudio.google.com) → *Get API key* → *Create API key*. Depois copie `.env.example` para `.env` e cole a chave depois de `GEMINI_API_KEY=`.
+5. **Temperaturas (opcional):** abra o LibreHardwareMonitor e ligue **Options → Remote Web Server → Run**.
+
+## Como usar
+
+Clique duas vezes em **`Abrir DiagnoPC IA.bat`**. Ele pede permissão de administrador e abre o programa. Pelo terminal:
+
+```bash
+python src/app.py               # diagnóstico completo (medições + IA + regras)
+python src/app.py --sem-ia      # sem IA (medições + regras)
+python src/app.py --so-coleta   # só mostra as medições do computador
+python src/app.py --modelos     # lista os modelos de IA que a sua chave pode usar
+python src/executar.py          # DiagnoPC original, só perguntas
+```
+
+Sem a variável `GEMINI_MODEL`, o programa tenta `gemini-flash-latest`, depois `gemini-2.5-flash` e `gemini-2.5-flash-lite`, e passa para o próximo se um não existir ou estiver sem cota.
+
+## Testes
+
+```bash
+python tests/test_sistema.py      # 19 testes do motor de regras original
+python tests/test_ia_e_coleta.py  # 31 testes das partes novas
+```
+
+Nenhum teste usa internet nem a chave real: as respostas da API e do LibreHardwareMonitor são simuladas. Eles cobrem a leitura dos sensores, a conversão de medições em fatos, a validação da IA, o filtro de segurança, a troca de modelo quando um falha, a chave fora da URL e o fluxo completo de um disco com falha.
+
+## Estrutura
+
+```text
+src/
+  app.py                  programa principal (tela do terminal)
+  diagnostico.py          junta medições, IA e regras
+  fatos_automaticos.py    medições -> fatos e evidências (com os LIMITES)
+  coleta/
+    coletor.py            faz todas as leituras
+    sistema.py            psutil: RAM, processador, disco, bateria, internet
+    windows.py            PowerShell: SMART, eventos, inicialização, bateria
+    sensores.py           temperaturas do LibreHardwareMonitor
+  ia/
+    gemini.py             cliente da API (só biblioteca padrão)
+    prompts.py            os dois pedidos: ENTENDER e ANALISAR
+    validacao.py          confere e filtra o que a IA devolve
+  base_conhecimento.py    13 regras, fatos e fontes (original, sem mudanças)
+  inferencia.py           motor de encadeamento à frente (original, sem mudanças)
+  executar.py, casos.py   modo clássico e casos de teste (originais)
+tests/
+  test_sistema.py         testes originais
+  test_ia_e_coleta.py     testes das partes novas
+Abrir DiagnoPC IA.bat     atalho para Windows (pede administrador)
+.env.example              modelo do arquivo da chave
+```
+
+## Limitações
+
+- Computador que não liga ou não dá imagem não roda o programa: nesses casos valem as perguntas.
+- As leituras de disco, eventos e bateria dependem do Windows e do fabricante; o que não puder ser lido aparece como indisponível.
+- Temperatura medida agora não mostra o pico do jogo: deixe o LibreHardwareMonitor aberto enquanto usa o PC para registrar a máxima.
+- A IA pode errar. Por isso a decisão é das regras e a resposta da IA passa por validação e filtro.
+- A interface web do DiagnoPC original ainda não foi adaptada; esta versão roda no terminal.
+
+## Uso de IA no desenvolvimento
+
+Projeto desenvolvido pelo autor com apoio de ferramentas de IA (Claude, da Anthropic). A ideia, as decisões de projeto, a revisão e a validação são do autor.
+
+## Autor
+
+**Bruno Pessino** — estudante de Engenharia de Software na UVA.
+[GitHub](https://github.com/brunopessino) · [LinkedIn](https://linkedin.com/in/brunopessino)

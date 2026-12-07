@@ -1,0 +1,11 @@
+# segredos: a chave da IA NUNCA vai para o GitHub
+.env
+
+# relatórios gerados em cada consulta
+relatorios/
+
+__pycache__/
+*.pyc
+.venv/
+.vscode/
+.idea/
