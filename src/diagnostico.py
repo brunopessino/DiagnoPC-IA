@@ -11,7 +11,7 @@ A IA nunca sobrescreve uma medição nem uma resposta da pessoa.
 """
 
 from base_conhecimento import SAIDAS, FATOS_ENTRADA
-from ia import gemini, prompts, validacao
+from ia import gemini, prompts, provedores, validacao
 from inferencia import inferir
 
 TEXTO_VALOR = {True: "sim", False: "não", None: "não sei"}
@@ -57,7 +57,7 @@ def disco_suspeito(resultado):
 
 def entender_relato(relato, interpretacao):
     """Pedido ENTENDER. Devolve o entendimento validado (ou levanta gemini.ErroIA)."""
-    bruto, modelo = gemini.perguntar_json(prompts.prompt_entender(relato, resumo_medicoes(interpretacao)))
+    bruto, modelo = provedores.perguntar_json(prompts.prompt_entender(relato, resumo_medicoes(interpretacao)))
     entendimento = validacao.validar_entendimento(bruto)
     if entendimento is None:
         raise gemini.ErroIA("a resposta da IA não pôde ser aproveitada.")
@@ -68,7 +68,7 @@ def entender_relato(relato, interpretacao):
 def analisar(relato, interpretacao, fatos, resultado):
     """Pedido ANALISAR. Devolve a análise validada e filtrada (ou levanta gemini.ErroIA)."""
     prompt = prompts.prompt_analisar(relato, resumo_medicoes(interpretacao), fatos, resultado)
-    bruto, modelo = gemini.perguntar_json(prompt)
+    bruto, modelo = provedores.perguntar_json(prompt)
     analise = validacao.validar_analise(bruto, disco_suspeito(resultado))
     if analise is None:
         raise gemini.ErroIA("a análise da IA veio vazia ou fora do formato.")

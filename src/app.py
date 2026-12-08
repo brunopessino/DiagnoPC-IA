@@ -6,7 +6,7 @@ Como rodar (a partir da pasta do projeto):
     python src/app.py --sem-ia      -> diagnóstico sem IA (medições + regras)
     python src/app.py --so-coleta   -> só mostra as medições do computador
     python src/app.py --modelos     -> lista os modelos de IA que a sua chave enxerga
-    python src/app.py --testar-ia   -> testa de verdade cada modelo da lista de tentativas
+    python src/app.py --testar-ia   -> testa de verdade cada IA e modelo configurado
     python src/executar.py          -> DiagnoPC original (só perguntas), sem mudanças
 
 Etapas do diagnóstico completo:
@@ -27,7 +27,7 @@ from coleta import coletar_tudo
 import diagnostico
 from executar import explicar, ler, perguntar
 import fatos_automaticos
-from ia import gemini
+from ia import gemini, provedores
 from inferencia import proxima_pergunta
 
 try:
@@ -196,7 +196,7 @@ def mostrar_analise(analise, aviso):
         print(f"\n  Comentário da IA: {analise['comentario']}")
     if aviso:
         print(f"\n  [!] {aviso}")
-    print(f"\n  (Modelo usado: {analise['modelo']}. A IA pode errar; as regras acima têm prioridade.)")
+    print(f"\n  (IA usada: {analise['modelo']}. A IA pode errar; as regras acima têm prioridade.)")
 
 
 def montar_relatorio(medicoes, interpretacao, relato, entendimento, conflitos, resultado, analise, aviso):
@@ -225,7 +225,7 @@ def montar_relatorio(medicoes, interpretacao, relato, entendimento, conflitos, r
             partes.append(f"  Comentário: {analise['comentario']}")
         if aviso:
             partes.append(f"  [!] {aviso}")
-        partes.append(f"  Modelo: {analise['modelo']}")
+        partes.append(f"  IA usada: {analise['modelo']}")
     partes.append(f"\nAviso: {AVISO_GERAL}")
     return "\n".join(partes)
 
@@ -244,9 +244,11 @@ def salvar(texto):
 def diagnostico_completo(usar_ia=True):
     titulo("DiagnoPC IA - triagem de computadores com medições e IA")
     print(f"  {AVISO_GERAL}")
-    if usar_ia and not gemini.ia_disponivel():
-        print("\n  IA desligada: a chave GEMINI_API_KEY não está configurada (veja o README).")
+    if usar_ia and not provedores.ia_disponivel():
+        print("\n  IA desligada: nenhuma chave de IA configurada no .env (veja o README).")
         usar_ia = False
+    elif usar_ia:
+        print(f"\n  IAs disponíveis, em ordem de tentativa: {provedores.nomes_configurados()}.")
 
     medicoes, interpretacao = None, fatos_automaticos.interpretar(None)
     if sim_ou_nao("\n  O problema é NESTE computador, onde o programa está aberto? [s/n]: "):
@@ -292,10 +294,10 @@ def main(argumentos):
     elif argumentos[0] == "--so-coleta":
         etapa_medicoes()
     elif argumentos[0] == "--testar-ia":
-        print("Testando cada modelo da lista (uma pergunta mínima para cada)...\n")
+        print("Testando cada IA e modelo configurado (uma pergunta mínima para cada)...\n")
         try:
-            for modelo, resultado in gemini.testar_modelos():
-                print(f"  {modelo:<28} {resultado}")
+            for rotulo, resultado in provedores.testar_todos():
+                print(f"  {rotulo:<42} {resultado}")
         except gemini.ErroIA as erro:
             print(f"Erro: {erro}")
     elif argumentos[0] == "--modelos":

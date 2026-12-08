@@ -22,7 +22,7 @@ os.environ.pop("GEMINI_MODEL", None)
 import diagnostico  # noqa: E402
 import fatos_automaticos as fa  # noqa: E402
 from coleta import sensores, windows  # noqa: E402
-from ia import gemini, prompts, validacao  # noqa: E402
+from ia import gemini, openai_compat, prompts, provedores, validacao  # noqa: E402
 
 
 # ============================================================ simuladores
@@ -53,6 +53,7 @@ def erro_http(codigo, mensagem=""):
 def abridor(*respostas, registro=None):
     """Devolve as respostas em ordem; uma exceção na lista é levantada."""
     gemini._modelo_que_funcionou = None  # cada teste começa sem modelo lembrado
+    provedores._provedor_que_funcionou = None
     fila = list(respostas)
 
     def abrir(pedido, timeout=None):
@@ -331,6 +332,104 @@ def test_prompt_isola_o_relato():
     assert "lentidao_geral" in p
 
 
+# ============================================================ IAs reserva (Groq e OpenRouter)
+def resposta_openai(objeto):
+    texto = json.dumps(objeto, ensure_ascii=False)
+    return json.dumps({"choices": [{"message": {"content": texto}}]}).encode("utf-8")
+
+
+class Reservas:
+    """Liga as chaves falsas das IAs reserva só durante o teste."""
+    def __init__(self, groq=True, openrouter=True):
+        self.chaves = {"GROQ_API_KEY": "groq-teste" if groq else None,
+                       "OPENROUTER_API_KEY": "or-teste" if openrouter else None}
+
+    def __enter__(self):
+        for nome, valor in self.chaves.items():
+            if valor:
+                os.environ[nome] = valor
+            else:
+                os.environ.pop(nome, None)
+        return self
+
+    def __exit__(self, *args):
+        for nome in self.chaves:
+            os.environ.pop(nome, None)
+        return False
+
+
+def test_ordem_dos_provedores():
+    with Reservas():
+        assert provedores.configurados() == ["gemini", "groq", "openrouter"]
+    with Reservas(groq=False, openrouter=False):
+        assert provedores.configurados() == ["gemini"]
+
+
+def test_gemini_lotado_passa_para_o_groq():
+    erros_gemini = [erro_http(503) for _ in gemini.MODELOS_PADRAO]
+    registro = []
+    with Reservas():
+        objeto, rotulo = provedores.perguntar_json(
+            "oi", abrir=abridor(*erros_gemini, resposta_openai({"ok": "groq"}), registro=registro))
+    assert objeto == {"ok": "groq"} and rotulo.startswith("Groq")
+    pedido_groq = registro[-1]
+    assert pedido_groq.full_url == "https://api.groq.com/openai/v1/chat/completions"
+    assert pedido_groq.get_header("Authorization") == "Bearer groq-teste"
+    assert "groq-teste" not in pedido_groq.full_url
+
+
+def test_groq_no_limite_passa_para_o_openrouter():
+    erros_gemini = [erro_http(503) for _ in gemini.MODELOS_PADRAO]
+    erros_groq = [erro_http(429) for _ in provedores.RESERVAS["groq"]["modelos"]]
+    with Reservas():
+        objeto, rotulo = provedores.perguntar_json(
+            "oi", abrir=abridor(*erros_gemini, *erros_groq, resposta_openai({"ok": "or"})))
+    assert objeto == {"ok": "or"} and rotulo.startswith("OpenRouter")
+
+
+def test_chave_do_gemini_recusada_tambem_passa_para_a_reserva():
+    with Reservas():
+        objeto, rotulo = provedores.perguntar_json(
+            "oi", abrir=abridor(erro_http(400, "API key not valid"), resposta_openai({"ok": 1})))
+    assert rotulo.startswith("Groq")
+
+
+def test_todas_falham_mostra_cada_ia():
+    erros = [erro_http(503) for _ in gemini.MODELOS_PADRAO] + \
+        [erro_http(429) for _ in provedores.RESERVAS["groq"]["modelos"]] + \
+        [erro_http(401) for _ in provedores.RESERVAS["openrouter"]["modelos"]]
+    with Reservas():
+        try:
+            provedores.perguntar_json("oi", abrir=abridor(*erros))
+            assert False, "deveria falhar"
+        except gemini.ErroIA as erro:
+            texto = str(erro)
+            assert "Gemini" in texto and "Groq" in texto and "OpenRouter" in texto
+
+
+def test_lembra_o_provedor_que_funcionou():
+    with Reservas():
+        provedores.perguntar_json("oi", abrir=abridor(erro_http(400, "API key not valid"),
+                                                     resposta_openai({"a": 1})))
+        registro = []
+        fila = [resposta_openai({"b": 2})]
+
+        def abrir2(pedido, timeout=None):
+            registro.append(pedido.full_url)
+            return RespostaFalsa(fila.pop(0))
+        _, rotulo = provedores.perguntar_json("oi", abrir=abrir2)
+    assert rotulo.startswith("Groq") and len(registro) == 1
+
+
+def test_resposta_openai_sem_conteudo_vira_erro():
+    abrir = abridor(json.dumps({"choices": []}).encode("utf-8"))
+    try:
+        openai_compat.perguntar("https://x", "k", "m", "oi", abrir=abrir)
+        assert False, "deveria falhar"
+    except gemini.ErroIA:
+        pass
+
+
 # ============================================================ fluxo
 def test_medicao_vence_a_ia_em_conflito():
     fatos, conflitos = diagnostico.combinar_fatos({"memoria_no_limite": False},
@@ -351,12 +450,12 @@ def test_disco_com_falha_medido_leva_a_backup_e_ia_nao_manda_limpar():
 
     resposta = {"causas": [{"causa": "Disco no fim da vida", "explicacao": "SMART ruim", "chance": "alta"}],
                 "passos": ["Faça backup agora", "Rode a limpeza de disco"], "concorda_com_triagem": True}
-    original = gemini.perguntar_json
-    gemini.perguntar_json = lambda prompt: (resposta, "modelo-falso")
+    original = provedores.perguntar_json
+    provedores.perguntar_json = lambda prompt: (resposta, "modelo-falso")
     try:
         analise = diagnostico.analisar("o pc faz barulho de clique", interp, resultado["fatos_finais"], resultado)
     finally:
-        gemini.perguntar_json = original
+        provedores.perguntar_json = original
     assert analise["passos"] == ["Faça backup agora"]
     assert analise["passos_removidos"] == ["Rode a limpeza de disco"]
 

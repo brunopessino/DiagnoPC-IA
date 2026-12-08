@@ -1,0 +1,61 @@
+"""
+CLIENTE PARA APIs NO FORMATO DA OPENAI (Groq e OpenRouter) - só biblioteca padrão
+===============================================================================
+Várias empresas usam o mesmo formato de requisição da OpenAI ("chat/completions").
+Por isso, um único cliente atende as duas IAs reserva do DiagnoPC:
+
+    Groq        https://api.groq.com/openai/v1        chave em GROQ_API_KEY
+    OpenRouter  https://openrouter.ai/api/v1          chave em OPENROUTER_API_KEY
+
+A chave vai no cabeçalho "Authorization: Bearer ...", nunca na URL.
+"""
+
+import json
+import urllib.error
+import urllib.request
+
+from .gemini import ERROS_TEMPORARIOS, ErroIA, extrair_json
+
+
+def _mensagem_erro_http(erro):
+    try:
+        detalhe = json.loads(erro.read().decode("utf-8")).get("error", {}).get("message", "")
+    except Exception:
+        detalhe = ""
+    if erro.code in (401, 403):
+        return "chave recusada (confira a chave no .env)."
+    if erro.code == 429:
+        return "limite gratuito atingido por agora (erro 429)."
+    if erro.code == 404:
+        return "modelo não disponível (erro 404)."
+    if erro.code in ERROS_TEMPORARIOS:
+        return f"serviço sobrecarregado agora (erro {erro.code})."
+    return f"erro {erro.code}. {str(detalhe)[:200]}".strip()
+
+
+def perguntar(url_base, chave, modelo, prompt, abrir=urllib.request.urlopen, tempo_limite=60):
+    """Envia o prompt e devolve o objeto JSON da resposta. Qualquer falha vira ErroIA."""
+    corpo = {
+        "model": modelo,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.2,
+    }
+    pedido = urllib.request.Request(
+        f"{url_base}/chat/completions", data=json.dumps(corpo).encode("utf-8"), method="POST",
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {chave}",
+                 "X-Title": "DiagnoPC IA"},
+    )
+    try:
+        with abrir(pedido, timeout=tempo_limite) as resposta:
+            dados = json.loads(resposta.read().decode("utf-8"))
+    except urllib.error.HTTPError as erro:
+        raise ErroIA(_mensagem_erro_http(erro))
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise ErroIA("sem resposta (internet ou tempo esgotado).")
+    except ValueError:
+        raise ErroIA("resposta em formato inesperado.")
+    try:
+        texto = dados["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError):
+        raise ErroIA("a IA não devolveu resposta.")
+    return extrair_json(texto)

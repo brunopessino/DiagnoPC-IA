@@ -1,7 +1,7 @@
 # DiagnoPC IA — triagem de computadores com medições automáticas e IA
 
 Evolução do [DiagnoPC](https://github.com/brunopessino/DiagnoPC), meu sistema especialista acadêmico (UVA).
-O DiagnoPC IA **mede sozinho a saúde do computador**, **entende o problema descrito com as palavras da pessoa** usando IA (Gemini, da Google) e mantém as **13 regras originais** como a parte que garante a segurança do diagnóstico.
+O DiagnoPC IA **mede sozinho a saúde do computador**, **entende o problema descrito com as palavras da pessoa** usando IA (Gemini, da Google, com Groq e OpenRouter de reserva) e mantém as **13 regras originais** como a parte que garante a segurança do diagnóstico.
 
 > **Princípio do projeto:** a IA ajuda a entender e a explicar, mas **quem decide o encaminhamento são as regras**. Tudo o que a IA devolve é conferido pelo código antes de ser usado.
 
@@ -11,7 +11,7 @@ O DiagnoPC IA **mede sozinho a saúde do computador**, **entende o problema desc
 |---|---|---|
 | Entrada | Perguntas sim / não / não sei | Medições automáticas + relato livre + perguntas só do que falta |
 | Saúde do hardware | Não mede | RAM, processador, disco, SMART, desligamentos inesperados, inicialização, bateria, internet e temperaturas |
-| IA | Não usa | Gemini (plano gratuito), com validação e filtro de segurança |
+| IA | Não usa | Gemini, com Groq e OpenRouter de reserva (planos gratuitos), validação e filtro de segurança |
 | Decisão | Motor de regras | **O mesmo motor**, sem nenhuma alteração |
 | Computador que não liga | Perguntas | Continua com as perguntas |
 
@@ -54,10 +54,10 @@ Uma medição só **confirma** um fato quando é clara. Quando é só uma pista,
 - **Validação da IA** (`src/ia/validacao.py`): fatos, categorias e valores que não existem na base são descartados; textos têm tamanho máximo.
 - **Filtro de passos inseguros:** passos como abrir o gabinete ou a fonte, formatar, desfragmentar, mexer na BIOS ou no registro são removidos, e o sistema avisa quantos removeu. Com suspeita de falha no disco, também saem os passos que gravam no disco (limpeza, instalação, atualização), seguindo a política de prioridade do DiagnoPC.
 - **Relato isolado no prompt:** o texto da pessoa vai entre marcadores, e o prompt manda ignorar instruções escritas dentro dele.
-- **Chave fora do código:** a chave fica na variável `GEMINI_API_KEY` (ou no arquivo `.env`, que está no `.gitignore`) e vai no cabeçalho da requisição, nunca na URL.
-- **Privacidade:** para a IA vão só o relato e o resumo das medições. Nome do computador, nome de usuário e arquivos nunca são enviados. No plano gratuito, a Google pode usar o conteúdo enviado para melhorar os produtos dela, então **não escreva dados pessoais no relato**.
+- **Chaves fora do código:** as chaves ficam no arquivo `.env` (que está no `.gitignore`) ou em variáveis de ambiente, e vão no cabeçalho da requisição, nunca na URL.
+- **Privacidade:** para a IA vão só o relato e o resumo das medições. Nome do computador, nome de usuário e arquivos nunca são enviados. Nos planos gratuitos, as empresas de IA podem usar o conteúdo enviado para melhorar os produtos delas, então **não escreva dados pessoais no relato**.
 - **Sem driver próprio:** o DiagnoPC IA não instala nada. As temperaturas só são lidas se a pessoa abrir o LibreHardwareMonitor. Use uma versão recente, que usa o driver PawnIO no lugar do antigo WinRing0, marcado como vulnerável pelo Windows Defender.
-- **Funciona sem IA:** sem chave, sem internet ou sem cota, o diagnóstico continua só com medições e regras.
+- **Funciona sem IA:** se todas as IAs falharem, o diagnóstico continua só com medições e regras, mostrando o motivo de cada falha.
 
 ## Instalação (Windows)
 
@@ -67,7 +67,12 @@ Uma medição só **confirma** um fato quando é clara. Quando é só uma pista,
    ```bash
    pip install -r requirements.txt
    ```
-4. **Chave da IA (gratuita):** crie em [aistudio.google.com](https://aistudio.google.com) → *Get API key* → *Create API key*. Depois copie `.env.example` para `.env` e cole a chave depois de `GEMINI_API_KEY=`.
+4. **Chaves das IAs (gratuitas):** copie `.env.example` para `.env` e cole cada chave depois do `=` correspondente:
+   - **Gemini** (principal): [aistudio.google.com](https://aistudio.google.com) → *Get API key* → *Create API key*
+   - **Groq** (reserva 1): [console.groq.com](https://console.groq.com) → *API Keys* → *Create API Key*
+   - **OpenRouter** (reserva 2): [openrouter.ai](https://openrouter.ai) → *Keys* → *Create Key*
+
+   Basta uma chave para a IA funcionar; com as três, se uma estiver fora do ar ou sem cota, o programa passa para a próxima.
 5. **Temperaturas (opcional):** abra o LibreHardwareMonitor e ligue **Options → Remote Web Server → Run**.
 
 ## Como usar
@@ -79,20 +84,24 @@ python src/app.py               # diagnóstico completo (medições + IA + regra
 python src/app.py --sem-ia      # sem IA (medições + regras)
 python src/app.py --so-coleta   # só mostra as medições do computador
 python src/app.py --modelos     # lista os modelos de IA que a sua chave enxerga
-python src/app.py --testar-ia   # testa de verdade cada modelo da lista de tentativas
+python src/app.py --testar-ia   # testa de verdade cada IA e modelo configurado
 python src/executar.py          # DiagnoPC original, só perguntas
 ```
 
-Sem a variável `GEMINI_MODEL`, o programa tenta, em ordem: `gemini-flash-latest`, `gemini-3.5-flash`, `gemini-flash-lite-latest`, `gemini-3.5-flash-lite`, `gemini-2.5-flash` e `gemini-2.5-flash-lite`. Ele passa para o próximo quando um modelo não está liberado para a chave (404), está sem cota (429) ou sobrecarregado (5xx), e lembra o modelo que funcionou para a chamada seguinte. Se nenhum responder, a mensagem mostra o motivo de cada um. O `--testar-ia` mostra quais funcionam com a sua chave; para fixar um, use `GEMINI_MODEL` no `.env`.
+### IAs e modelos
+
+O programa tenta as IAs na ordem **Gemini → Groq → OpenRouter** (só as que têm chave no `.env`). Se uma falhar por qualquer motivo, passa para a próxima, e lembra a que funcionou para a chamada seguinte. No Groq, o padrão é `llama-3.3-70b-versatile` (depois `llama-3.1-8b-instant`); no OpenRouter, `openrouter/free`, que escolhe um modelo gratuito disponível. Cada um pode ser fixado com `GROQ_MODEL` e `OPENROUTER_MODEL`.
+
+No Gemini, sem a variável `GEMINI_MODEL`, o programa tenta, em ordem: `gemini-flash-latest`, `gemini-3.5-flash`, `gemini-flash-lite-latest`, `gemini-3.5-flash-lite`, `gemini-2.5-flash` e `gemini-2.5-flash-lite`. Ele passa para o próximo quando um modelo não está liberado para a chave (404), está sem cota (429) ou sobrecarregado (5xx), e lembra o modelo que funcionou para a chamada seguinte. Se nenhum responder, a mensagem mostra o motivo de cada um. O `--testar-ia` mostra quais IAs e modelos funcionam com as suas chaves; para fixar um, use `GEMINI_MODEL` no `.env`.
 
 ## Testes
 
 ```bash
 python tests/test_sistema.py      # 19 testes do motor de regras original
-python tests/test_ia_e_coleta.py  # 36 testes das partes novas
+python tests/test_ia_e_coleta.py  # 43 testes das partes novas
 ```
 
-Nenhum teste usa internet nem a chave real: as respostas da API e do LibreHardwareMonitor são simuladas. Eles cobrem a leitura dos sensores, a conversão de medições em fatos, a validação da IA, o filtro de segurança, a troca de modelo quando um falha, a chave fora da URL e o fluxo completo de um disco com falha.
+Nenhum teste usa internet nem a chave real: as respostas da API e do LibreHardwareMonitor são simuladas. Eles cobrem a leitura dos sensores, a conversão de medições em fatos, a validação da IA, o filtro de segurança, a troca de modelo e de IA quando uma falha, a chave fora da URL e o fluxo completo de um disco com falha.
 
 ## Estrutura
 
@@ -107,7 +116,9 @@ src/
     windows.py            PowerShell: SMART, eventos, inicialização, bateria
     sensores.py           temperaturas do LibreHardwareMonitor
   ia/
-    gemini.py             cliente da API (só biblioteca padrão)
+    provedores.py         fila de IAs: Gemini -> Groq -> OpenRouter
+    gemini.py             cliente da API do Gemini (só biblioteca padrão)
+    openai_compat.py      cliente para Groq e OpenRouter (formato OpenAI)
     prompts.py            os dois pedidos: ENTENDER e ANALISAR
     validacao.py          confere e filtra o que a IA devolve
   base_conhecimento.py    13 regras, fatos e fontes (original, sem mudanças)
