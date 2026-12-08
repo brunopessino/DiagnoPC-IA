@@ -126,7 +126,7 @@ Quando a última peça encaixa, o computador **liga**: as trilhas da placa acend
 ![Ligando: a tela mostra o sistema iniciando](docs/telas/abertura-ligando.png)
 ![Transição para o painel](docs/telas/abertura-transicao.png)
 
-- **Obrigatória:** a abertura é o início do sistema, não uma apresentação opcional. Abre sempre que o DiagnoPC é aberto (também ao recarregar a página). Ela só anda quando você rola.
+- **Uma vez por início:** a abertura é o início do sistema, não uma apresentação opcional. Aparece toda vez que o DiagnoPC é aberto pelo `.bat`. Recarregar a página não repete: cada início do servidor gera um código novo (rota `/api/execucao`) e o navegador guarda o último que já mostrou.
 - **Pular:** botão "Pular abertura" no canto ou tecla `Esc`.
 - **A abertura não lê o computador.** Quem lê é a medição (abaixo).
 - **Sem bibliotecas de fora:** só HTML, CSS 3D e Canvas (`src/web/intro.js`, `intro-pecas.js` e `intro.css`). GSAP e Three.js foram avaliados e descartados: o programa precisa funcionar sem internet e a página só aceita scripts dela mesma.

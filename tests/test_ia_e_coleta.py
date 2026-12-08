@@ -761,11 +761,13 @@ def test_apresentacao_existe_pode_ser_pulada_e_nao_usa_scripts_de_fora():
     web = Path(__file__).resolve().parent.parent / "src" / "web"
     html = (web / "index.html").read_text(encoding="utf-8")
     assert 'id="intro"' in html and 'id="intro-pular"' in html
-    assert 'btn-apresentacao' not in html                          # a abertura não é opcional: abre sempre
+    assert 'btn-apresentacao' not in html                          # a abertura não é opcional
+    import interface_web
+    assert interface_web.api_execucao({})["id"] == interface_web.EXECUCAO
     assert html.index('src="app.js"') < html.index('src="intro.js"')          # o app funciona mesmo sem a apresentação
     assert "http://" not in html and "https://" not in html         # nada carregado da internet
     js = (web / "intro.js").read_text(encoding="utf-8")
-    assert "Escape" in js and "\n  abrir();" in js                  # abre sempre ao iniciar; Esc pula
+    assert "Escape" in js and "/api/execucao" in js                # abre uma vez por início do sistema; Esc pula
     assert html.index('src="intro-pecas.js"') < html.index('src="intro.js"')
     pecas = (web / "intro-pecas.js").read_text(encoding="utf-8")
     assert '"tela"' not in pecas   # ".tela" é a classe das telas do app (o app esconde tudo com ela)

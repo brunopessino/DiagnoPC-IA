@@ -412,7 +412,21 @@
   intro.addEventListener("keydown", (e) => { if (e.key === "Escape") concluir(true); });
   intro.addEventListener("pointermove", (e) => { mouseAlvoX = (e.clientX / window.innerWidth) * 2 - 1; });
   window.addEventListener("resize", () => { if (!intro.hidden) medir(); });
-  // A abertura é o início do sistema: abre SEMPRE que o DiagnoPC é aberto
-  // (não é uma apresentação opcional). Ela só anda quando a pessoa rola.
-  abrir();
+  // A abertura é o início do sistema: aparece UMA VEZ a cada vez que o DiagnoPC é
+  // iniciado (pelo .bat). Recarregar a página não repete. Cada início do servidor
+  // gera um código novo (/api/execucao); o navegador guarda o último que já abriu.
+  const CHAVE = "diagnopc-abertura-execucao";
+  async function decidir() {
+    let codigo = null;
+    try {
+      const r = await fetch("/api/execucao", { method: "POST", headers: { "Content-Type": "application/json", "X-DiagnoPC": "1" }, body: "{}" });
+      if (r.ok) codigo = (await r.json()).id;
+    } catch (erro) { /* sem servidor: abre mesmo assim */ }
+    let visto = null;
+    try { visto = localStorage.getItem(CHAVE); } catch (erro) { /* armazenamento indisponível */ }
+    if (codigo && codigo === visto) return;            // já abriu neste início do sistema
+    try { if (codigo) localStorage.setItem(CHAVE, codigo); } catch (erro) { /* ignora */ }
+    abrir();
+  }
+  decidir();
 })();

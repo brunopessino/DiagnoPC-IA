@@ -22,6 +22,7 @@ import json
 import os
 import sys
 import threading
+import uuid
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
@@ -81,6 +82,15 @@ def frase_do_fato(fato, valor):
 # ---------------------------------------------------------------------------
 # Rotas da API
 # ---------------------------------------------------------------------------
+# Muda toda vez que o servidor é iniciado (pelo .bat). A abertura usa isso para
+# aparecer uma vez por início do sistema, e não a cada recarga da página.
+EXECUCAO = uuid.uuid4().hex
+
+
+def api_execucao(_):
+    return {"id": EXECUCAO}
+
+
 def api_inicio(_):
     nova_sessao()
     return {
@@ -224,6 +234,7 @@ def api_salvar(_):
 
 
 ROTAS = {
+    "/api/execucao": api_execucao,
     "/api/inicio": api_inicio, "/api/medir": api_medir, "/api/pular-medicao": api_pular_medicao,
     "/api/entender": api_entender, "/api/categorias": api_categorias, "/api/proxima": api_proxima,
     "/api/resultado": api_resultado, "/api/analisar": api_analisar, "/api/salvar": api_salvar,
