@@ -150,6 +150,30 @@ Depois de **Sim, medir este computador**, o resultado da leitura do seu hardware
 - Botão **Pular para a lista** a qualquer momento.
 - O servidor manda o navegador não guardar a página (`Cache-Control: no-store`): depois de atualizar os arquivos, a versão nova aparece na hora.
 
+## Computador sem acesso de administrador
+
+O DiagnoPC funciona sem administrador. Se a pessoa não tiver a senha (ou recusar a janela do Windows), o `.bat` abre o sistema do mesmo jeito e avisa o que ficou de fora.
+
+| Leitura | Sem administrador | Por quê |
+|---|---|---|
+| Memória, uso do processador, espaço do disco, tempo ligado | funciona | psutil |
+| Saúde SMART dos discos, modelos das peças, versão do Windows | funciona | consultas comuns do Windows |
+| Desligamentos inesperados, programas que iniciam junto | funciona | registros que qualquer usuário lê |
+| Bateria e internet | funciona | |
+| **Temperaturas** (processador, placa de vídeo, placa-mãe) e ventoinhas | **não** | o Windows só deixa ler os sensores com um driver, e driver só carrega com administrador |
+| **Erros de leitura/gravação do disco** | **não** | contadores protegidos do Windows |
+| **Tempo da última inicialização** | **não** | registro protegido do Windows |
+
+O que não foi lido aparece como "não lido" (com o motivo) e o sistema **pergunta** no lugar (sim / não / não sei). O diagnóstico continua funcionando.
+
+**Para ter as temperaturas num computador sem administrador** (por exemplo, de empresa), quem tem a senha (o TI) faz isto **uma vez**:
+
+1. Baixa o LibreHardwareMonitor oficial (github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases) e abre como administrador.
+2. Em **Options**, marca **Run On Windows Startup** (ele passa a abrir sozinho, já com permissão, toda vez que o Windows liga).
+3. Em **Options → Remote Web Server**, marca **Run** (porta 8085).
+
+Depois disso, qualquer usuário abre o DiagnoPC normalmente: ele lê as temperaturas pelo endereço `http://localhost:8085`, sem pedir administrador. Isso deve ser combinado com o TI: não é uma forma de "passar por cima" da permissão, é o administrador autorizando uma vez.
+
 ## Testes
 
 ```bash
