@@ -27,6 +27,15 @@ html { overflow-x: clip; }
   position: absolute; left: 0; top: 0; width: 0; height: 0;
   transform-style: preserve-3d; will-change: transform;
 }
+/* vitrine: uma peça grande de cada vez (cada uma com a sua perspectiva) */
+.montagem-vitrine { position: absolute; inset: 0; pointer-events: none; }
+.peca-v { position: absolute; left: 0; top: 0; width: 0; height: 0; perspective: 1000px; visibility: hidden; will-change: transform, opacity; }
+.peca-v[data-estado="sem_leitura"] { filter: grayscale(1) brightness(.6); }
+.peca-v[data-estado="atencao"] .face.f-frente, .peca-v[data-estado="atencao"] .face.f-cima { box-shadow: inset 0 0 0 2px rgba(242, 179, 61, .85); }
+.peca-v[data-estado="alerta"] .face.f-frente, .peca-v[data-estado="alerta"] .face.f-cima { box-shadow: inset 0 0 0 2px rgba(255, 107, 94, .95); }
+.montagem.historia .montagem-palco { touch-action: pan-y; cursor: grab; }
+.montagem.historia .montagem-cena { opacity: 0; visibility: hidden; }
+
 .parte { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-style: preserve-3d; }
 
 /* estado de cada peça: um brilho com a cor do diagnóstico */

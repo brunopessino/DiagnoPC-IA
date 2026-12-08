@@ -1,17 +1,20 @@
 /* =========================================================
-   DiagnoPC IA · Peças em 3D da apresentação (cena 4)
+   DiagnoPC IA · Biblioteca de peças em 3D
    ---------------------------------------------------------
-   Monta, só com CSS 3D, as peças que o DiagnoPC mede:
-   placa de vídeo, memória RAM, disco, ventoinha, bateria
-   (só em notebook), roteador (internet) e monitor (Windows).
-   O processador é o chip que já existe na cena 3.
+   Monta, só com CSS 3D, as peças de um computador:
+   placa-mãe, processador, memória RAM, placa de vídeo,
+   SSD M.2, disco 2,5", ventoinha, bateria, roteador e monitor.
 
-   Cada peça é feita de "caixas" (6 faces cada). Os números
-   vêm de /api/ao-vivo (o computador agora). O que não puder
-   ser lido usa um valor de EXEMPLO, sempre marcado assim.
+   Cada peça é feita de "caixas" (6 faces cada). A função
+   atualizar() de cada peça recebe números (temperatura,
+   % de uso, rpm...) e muda o desenho: ventoinha gira mais
+   rápido, faixa de luz da RAM enche, etc.
 
-   Este arquivo só constrói as peças e prepara os textos;
-   quem decide posição e movimento é o intro.js.
+   Usada por:
+     intro.js     abertura: o computador se monta e liga
+     montagem.js  resultado da medição: uma peça por rolagem
+   Este arquivo só constrói as peças; quem posiciona e anima
+   são esses dois arquivos.
    ========================================================= */
 (() => {
   "use strict";
@@ -19,17 +22,6 @@
   const SVG = "http://www.w3.org/2000/svg";
 
   // Valores de exemplo: aparecem só quando a leitura real não existe
-  const EXEMPLO = {
-    cpu: { temp_c: 58, ghz: 3.9, carga: 34, nucleos: 12, nome: null },
-    gpu: { temp_c: 61, carga: 28, rpm: 1150, nome: null },
-    ram: { total_gb: 16, usada_gb: 9.6, uso: 60 },
-    disco: { tipo: "SSD", saude: "Healthy", livre_gb: 212, total_gb: 476, livre_pct: 44.5, temp_c: 38, nome: null },
-    ventoinha: { rpm: 1200, origem: "gabinete" },
-    bateria: { carga: 80, na_tomada: true },
-    rede: { internet: true, dns: true },
-    windows: { versao: "Windows 11", horas_ligado: 5.2 },
-  };
-
   /* ---------- utilidades ---------- */
   function div(classe, pai) {
     const el = document.createElement("div");
@@ -272,145 +264,21 @@
   }
 
   const CONSTRUTORES = { cpu: processador, m2, placa: placaMae, gpu: placaDeVideo, ram: memoriaRam, disco, ventoinha, bateria, rede: roteador, windows: monitor };
-  const ORDEM = ["gpu", "ram", "disco", "ventoinha", "bateria", "rede", "windows"];
 
-  /* ---------- textos da ficha de cada peça ---------- */
-  function ficha(tipo, d, real) {
-    const f = { tipo, real, numero: "--", unidade: "", nome: "", detalhes: [], estado: "ok" };
-    switch (tipo) {
-      case "cpu":
-        f.titulo = "Processador";
-        f.nome = d.nome || "";
-        f.numero = num(d.temp_c) ? br(d.temp_c) : "--"; f.unidade = "°C";
-        if (num(d.ghz)) f.detalhes.push(`${br(d.ghz, 1)} GHz`);
-        if (num(d.carga)) f.detalhes.push(`${br(d.carga)}% de carga`);
-        if (num(d.nucleos)) f.detalhes.push(`${d.nucleos} núcleos`);
-        if (num(d.temp_c) && d.temp_c >= 95) f.estado = "alerta";
-        else if (num(d.temp_c) && d.temp_c >= 85) f.estado = "atencao";
-        break;
-      case "gpu":
-        f.titulo = "Placa de vídeo";
-        f.nome = d.nome || "";
-        f.numero = num(d.temp_c) ? br(d.temp_c) : "--"; f.unidade = "°C";
-        if (num(d.carga)) f.detalhes.push(`${br(d.carga)}% de uso`);
-        if (num(d.rpm)) f.detalhes.push(d.rpm > 0 ? `ventoinhas a ${br(d.rpm)} rpm` : "ventoinhas paradas (normal com pouco uso)");
-        if (num(d.temp_c) && d.temp_c >= 90) f.estado = "alerta";
-        else if (num(d.temp_c) && d.temp_c >= 80) f.estado = "atencao";
-        break;
-      case "ram":
-        f.titulo = "Memória RAM";
-        f.numero = br(d.uso); f.unidade = "% em uso";
-        f.detalhes.push(`${br(d.usada_gb, 1)} de ${br(d.total_gb)} GB ocupados`);
-        if (d.uso >= 90) f.estado = "alerta"; else if (d.uso >= 80) f.estado = "atencao";
-        break;
-      case "disco": {
-        const hd = String(d.tipo || "").toUpperCase() === "HDD";
-        f.titulo = hd ? "Disco (HD)" : "Disco (SSD)";
-        f.nome = d.nome || "";
-        f.numero = num(d.livre_gb) ? br(d.livre_gb) : "--"; f.unidade = "GB livres";
-        if (num(d.livre_pct)) f.detalhes.push(`${br(d.livre_pct)}% do disco livre`);
-        if (d.saude) f.detalhes.push(["Warning", "Unhealthy"].includes(d.saude) ? "SMART: o disco avisa problema" : "SMART: saudável");
-        if (num(d.temp_c)) f.detalhes.push(`${br(d.temp_c)} °C`);
-        if (["Warning", "Unhealthy"].includes(d.saude)) f.estado = "alerta";
-        else if (num(d.livre_pct) && d.livre_pct < 10) f.estado = "atencao";
-        break;
-      }
-      case "ventoinha":
-        f.titulo = "Ventoinha";
-        f.numero = num(d.rpm) ? br(d.rpm) : "--"; f.unidade = "rpm";
-        f.detalhes.push(d.origem === "placa de vídeo" ? "a da placa de vídeo" : "a que mais gira no gabinete");
-        f.detalhes.push("quanto mais calor, mais rápido ela gira");
-        break;
-      case "bateria":
-        f.titulo = "Bateria";
-        f.numero = br(d.carga); f.unidade = "%";
-        f.detalhes.push(d.na_tomada ? "na tomada" : "usando a bateria");
-        if (d.carga < 15 && !d.na_tomada) f.estado = "atencao";
-        break;
-      case "rede":
-        f.titulo = "Internet";
-        f.numero = d.internet === false ? "Sem conexão" : "Conectado"; f.unidade = "";
-        f.detalhes.push(d.dns === false ? "os nomes dos sites não estão sendo encontrados (DNS)" : "DNS respondendo");
-        if (d.internet === false || d.dns === false) f.estado = "atencao";
-        break;
-      case "windows":
-        f.titulo = "Windows";
-        f.nome = d.versao || "";
-        f.numero = num(d.horas_ligado) ? br(d.horas_ligado, d.horas_ligado < 10 ? 1 : 0) : "--"; f.unidade = "h ligado";
-        f.detalhes.push("desligamentos inesperados, inicialização e programas são lidos na medição completa");
-        if (num(d.horas_ligado) && d.horas_ligado > 24 * 7) f.estado = "atencao";
-        break;
-      default:
-        break;
-    }
-    return f;
-  }
+  /* Onde cada peça encaixa na placa-mãe (usado pela abertura e pelo resultado da medição).
+     Coordenadas no plano da placa: x para a direita, y para baixo, z para cima (px).
+     "deitada": a peça fica paralela à placa; senão fica em pé. "foco": para onde a câmera olha. */
+  const LUGARES = {
+    cpu: { x: -50, y: -35, z: 8, deitada: true, foco: [-50, -35, 10] },
+    ram: { x: -60, y: -183, z: 56, deitada: false, foco: [-60, -183, 50] },
+    gpu: { x: -25, y: 120, z: 44, deitada: true, foco: [-25, 120, 40] },
+    m2: { x: 158, y: 5, z: 7, deitada: true, foco: [158, 5, 6] },
+    hd: { x: 430, y: 175, z: 6, deitada: true, foco: [430, 175, 6] },
+    ventoinha: { x: 215, y: -205, z: 89, deitada: false, foco: [215, -205, 85] },
+    bateria: { x: -430, y: 70, z: 9, deitada: true, foco: [-430, 70, 10] },
+    windows: { x: 500, y: -115, z: 112, deitada: false, foco: [500, -115, 70] },
+    rede: { x: 480, y: 120, z: 45, deitada: false, foco: [480, 110, 20] },
+  };
 
-  /* Texto curto que acompanha a peça quando ela orbita o processador */
-  function etiquetaCurta(f) {
-    const nomes = { gpu: "Vídeo", ram: "RAM", disco: "Disco", ventoinha: "Ventoinha", bateria: "Bateria",
-      rede: "Internet", windows: "Windows", cpu: "CPU" };
-    const unidades = { "% em uso": "%", "GB livres": "GB", "h ligado": "h" };
-    const unidade = unidades[f.unidade] !== undefined ? unidades[f.unidade] : f.unidade;
-    const juntar = unidade === "%" ? "" : " ";
-    return `${nomes[f.tipo]} · ${f.numero}${unidade ? juntar + unidade : ""}`;
-  }
-
-  /* Junta o valor real com o de exemplo; diz se o número principal é real. */
-  const PRINCIPAL = { cpu: "temp_c", gpu: "temp_c", ram: "uso", disco: "livre_gb", ventoinha: "rpm",
-    bateria: "carga", rede: "internet", windows: "horas_ligado" };
-
-  function combinar(tipo, real) {
-    const base = EXEMPLO[tipo];
-    const r = real || {};
-    const chave = PRINCIPAL[tipo];
-    const temReal = r[chave] !== undefined && r[chave] !== null;
-    if (temReal) {
-      const junto = { ...r };
-      // detalhes que faltarem não são inventados: ficam vazios
-      return { dados: junto, real: true };
-    }
-    return { dados: { ...base }, real: false };
-  }
-
-  /* ---------- API usada pelo intro.js ---------- */
-  function montar(destino) {
-    const pecas = {};
-    ORDEM.forEach((tipo) => {
-      const el = div(`peca peca-${tipo}`, destino);
-      const corpo = div("peca-corpo", el);
-      const etiqueta = div("etiqueta-peca", el);
-      const controle = CONSTRUTORES[tipo](corpo);
-      pecas[tipo] = { tipo, el, corpo, etiqueta, controle, ficha: null };
-    });
-    let ultimos = null;
-
-    function aplicar(dados) {
-      ultimos = dados || null;
-      const visiveis = ["cpu"];
-      const fichas = {};
-      ["cpu", ...ORDEM].forEach((tipo) => {
-        // bateria: só aparece se o computador tiver uma (notebook)
-        if (tipo === "bateria" && !(dados && dados.bateria)) return;
-        // ventoinha: se a leitura ao vivo funciona e não achou nenhuma, mostra a da placa de vídeo parada
-        const valorReal = dados ? dados[tipo] : null;
-        const { dados: d, real } = combinar(tipo, valorReal);
-        fichas[tipo] = ficha(tipo, d, real);
-        if (pecas[tipo]) {
-          pecas[tipo].controle.atualizar(d);
-          pecas[tipo].ficha = fichas[tipo];
-          const f = fichas[tipo];
-          pecas[tipo].etiqueta.textContent = etiquetaCurta(f);
-          pecas[tipo].el.dataset.estado = f.estado;
-          visiveis.push(tipo);
-        }
-      });
-      Object.values(pecas).forEach((p) => { p.ativa = visiveis.includes(p.tipo); });
-      return { visiveis, fichas };
-    }
-
-    return { pecas, aplicar, ultimos: () => ultimos };
-  }
-
-  window.DiagnoPCPecas = { montar, ficha, combinar, EXEMPLO, ORDEM, CONSTRUTORES, caixa, div };
+  window.DiagnoPCPecas = { CONSTRUTORES, LUGARES, caixa, div };
 })();

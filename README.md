@@ -116,35 +116,38 @@ O programa tenta as IAs na ordem **Gemini → Groq → OpenRouter** (só as que 
 
 No Gemini, sem a variável `GEMINI_MODEL`, o programa tenta, em ordem: `gemini-3.5-flash`, `gemini-3.5-flash-lite`, `gemini-flash-lite-latest`, `gemini-flash-latest`, `gemini-2.5-flash` e `gemini-2.5-flash-lite`. Ele passa para o próximo quando um modelo não está liberado para a chave (404), está sem cota (429), sobrecarregado (5xx) ou demorando demais, e lembra o modelo que funcionou para a chamada seguinte. Se nenhum responder, a mensagem mostra o motivo de cada um. O `--testar-ia` mostra quais IAs e modelos funcionam com as suas chaves; para fixar um, use `GEMINI_MODEL` no `.env`.
 
-### Medição em 3D: o computador se remonta
+### Abertura do sistema
 
-Depois que você clica em **Sim, medir este computador**, o resultado aparece como um computador se remontando enquanto você rola a página:
+Toda vez que o DiagnoPC IA abre, começa a abertura: você rola a página (ou o dedo, no celular) e um computador **se monta peça por peça**. Primeiro chega a placa-mãe; depois o processador encaixa no soquete, os pentes de RAM entram nos slots, a placa de vídeo desce no slot, o SSD entra no slot M.2, a ventoinha é presa e o monitor e o roteador completam a mesa. Cada peça tem um texto curto dizendo para que ela serve e o que o DiagnoPC mede nela.
 
-1. enquanto mede, aparece só a placa-mãe vazia, com uma luz de leitura passando;
-2. ao rolar, cada peça desce e encaixa no lugar: processador no soquete, memória RAM nos slots, placa de vídeo, SSD (ou HD), ventoinha, bateria (só em notebook), monitor do Windows e roteador da internet;
-3. a câmera vai até cada peça e uma ficha mostra o que a medição leu e o que o diagnóstico concluiu dela, com a cor do estado (**ok**, **atenção**, **alerta** ou **não lido**);
-4. no fim, a câmera se afasta, mostra o PC completo com um resumo, e embaixo ficam as listas de sempre e o botão **Continuar**.
+Quando a última peça encaixa, o computador **liga**: as trilhas da placa acendem, as ventoinhas giram, as luzes piscam e a tela do monitor mostra "DiagnoPC IA · iniciando". A câmera entra na tela, a logo voa até o topo e o painel do sistema sobe por baixo.
 
-![Placa de vídeo encaixada, com a ficha (números de demonstração)](docs/telas/montagem-peca.png)
-![Computador remontado com o resumo (números de demonstração)](docs/telas/montagem-final.png)
+![O computador se montando](docs/telas/abertura-montando.png)
+![Ligando: a tela mostra o sistema iniciando](docs/telas/abertura-ligando.png)
+![Transição para o painel](docs/telas/abertura-transicao.png)
+
+- **Pular:** botão "Pular abertura" no canto ou tecla `Esc`. O botão **Abertura** no topo mostra outra vez.
+- **Movimento reduzido:** se o Windows estiver com "Efeitos de animação" desligado, ela não abre sozinha.
+- **A abertura não lê o computador.** Quem lê é a medição (abaixo).
+- **Sem bibliotecas de fora:** só HTML, CSS 3D e Canvas (`src/web/intro.js`, `intro-pecas.js` e `intro.css`). GSAP e Three.js foram avaliados e descartados: o programa precisa funcionar sem internet e a página só aceita scripts dela mesma.
+- **Não mexe no app:** a abertura é uma camada por cima; se ela falhar, o painel funciona do mesmo jeito.
+
+### Resultado da medição em 3D
+
+Depois de **Sim, medir este computador**, o resultado da leitura do seu hardware é entregue peça por peça:
+
+1. enquanto mede, aparece a placa-mãe vazia, com uma luz de leitura passando;
+2. ao rolar, vem **uma peça de cada vez em 3D**, girando (dá para arrastar para girar): processador, placa-mãe, memória RAM, placa de vídeo, disco, ventoinha, bateria (só notebook), Windows e internet;
+3. ao lado de cada peça, uma ficha mostra **o que ela é** (modelo do processador, da placa-mãe, da placa de vídeo, marca e velocidade da memória, nome do disco, versão do Windows), **o que está medindo agora** (temperatura, uso, espaço, saúde, rotação) e **o que o diagnóstico concluiu**, na cor do estado: **ok**, **atenção**, **alerta** ou **não lido**;
+4. no fim, todas as peças se encaixam na placa-mãe e aparece o resumo. Embaixo ficam as listas de sempre e o botão **Continuar**.
+
+![Processador com a ficha (números de demonstração)](docs/telas/medicao-peca.png)
+![Todas as peças encaixadas, com o resumo (números de demonstração)](docs/telas/medicao-final.png)
 
 - Os números são **só os da medição**: nada de exemplo. Peça que não pôde ser lida aparece apagada, com o motivo.
+- Os modelos das peças vêm do Windows (`ler_hardware` em `src/coleta/windows.py`, sem precisar de administrador). Temperaturas, ventoinhas e a temperatura da placa-mãe vêm do LibreHardwareMonitor.
 - As peças e os achados de cada uma são montados em `src/pecas_medidas.py` e chegam pela rota `/api/medir` (campo `pecas`). O desenho fica em `src/web/montagem.js` e `montagem.css`.
 - Botão **Pular para a lista** a qualquer momento. Com o movimento reduzido ligado no Windows, o PC já aparece montado e as fichas ficam em grade.
-
-### Apresentação de abertura
-
-Na primeira vez que a interface abre, aparece uma apresentação controlada pela rolagem do mouse (ou pelo dedo, no celular). Ela conta em 7 cenas o que o DiagnoPC faz: o PC liga, a energia corre pelas trilhas da placa, o processador aparece em 3D e se abre em camadas (tampa metálica, núcleos, substrato e pinos), as peças aparecem em 3D uma de cada vez, com os números deste computador naquele momento (placa de vídeo, memória RAM, disco, ventoinha, bateria nos notebooks, internet e Windows) e depois se juntam em volta do processador, a energia passa por Medir → Entender → Decidir, a linha do monitor cardíaco vira o ícone da logo e, por fim, o fundo encolhe até virar a barra do topo, a logo pousa no lugar dela e o painel real sobe por baixo.
-
-![Processador aberto em camadas](docs/telas/apresentacao-processador.png)
-![Peças em 3D com os números do computador](docs/telas/apresentacao-pecas.png)
-![Transição para o painel](docs/telas/apresentacao-transicao.png)
-
-- **Pular:** botão "Pular apresentação" no canto ou tecla `Esc`. Depois de vista ou pulada, ela não abre sozinha de novo (fica guardado no navegador); o botão **Apresentação** no topo mostra outra vez.
-- **Movimento reduzido:** se o Windows estiver com "Efeitos de animação" desligado, ela não abre sozinha.
-- **Números de verdade:** as peças leem o computador pela rota `/api/ao-vivo` (`src/coleta/ao_vivo.py`), atualizada a cada 3 segundos. Temperaturas, carga e ventoinhas vêm do LibreHardwareMonitor (precisa abrir como administrador); memória, disco, bateria e tempo ligado vêm do psutil. O que não der para ler aparece com um número de exemplo e o selo **exemplo**, nunca como se fosse real. A bateria só aparece se o computador tiver uma.
-- **Sem bibliotecas de fora:** feita só com HTML, CSS 3D e Canvas (`src/web/intro.js`, `intro-pecas.js` e `intro.css`). GSAP e Three.js foram avaliados e descartados: o programa precisa funcionar sem internet e a página só aceita scripts dela mesma.
-- **Não mexe no app:** a apresentação é uma camada por cima; se ela falhar, o painel funciona do mesmo jeito.
 
 ## Testes
 
@@ -162,8 +165,9 @@ src/
   app.py                  programa principal (tela do terminal)
   interface_web.py        servidor da interface no navegador (só localhost)
   web/                    telas: index.html, estilo.css, app.js
-                          apresentação: intro.js, intro-pecas.js (peças 3D), intro.css
-                          medição em 3D: montagem.js, montagem.css
+                          abertura (o PC se monta e liga): intro.js, intro.css
+                          peças 3D (usadas pelas duas): intro-pecas.js
+                          resultado da medição em 3D: montagem.js, montagem.css
   diagnostico.py          junta medições, IA e regras
   pecas_medidas.py        medição -> peças da montagem 3D (estado e achados de cada peça)
   fatos_automaticos.py    medições -> fatos e evidências (com os LIMITES)
@@ -171,9 +175,8 @@ src/
   coleta/
     coletor.py            faz todas as leituras
     sistema.py            psutil: RAM, processador, disco, bateria, internet
-    windows.py            PowerShell: SMART, eventos, inicialização, bateria
+    windows.py            PowerShell: SMART, eventos, inicialização, bateria, modelos das peças
     sensores.py           temperaturas: biblioteca integrada ou servidor web do LHM
-    ao_vivo.py            leitura rápida para as peças da apresentação
   ia/
     provedores.py         fila de IAs: Gemini -> Groq -> OpenRouter
     gemini.py             cliente da API do Gemini (só biblioteca padrão)

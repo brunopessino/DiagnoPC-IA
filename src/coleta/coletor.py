@@ -26,6 +26,7 @@ MOTIVO = {
     "ultima_inicializacao": "tempo da última inicialização (abra como administrador)",
     "programas_inicializacao": "programas que iniciam com o Windows (só no Windows)",
     "temperaturas": "temperaturas",
+    "hardware": "modelos das peças (só no Windows)",
 }
 
 
@@ -54,6 +55,9 @@ def coletar_tudo(avisar=None):
     medicoes["disco"] = _seguro(sistema.medir_disco)
     medicoes["tempo_ligado"] = _seguro(sistema.medir_tempo_ligado)
 
+    etapa("modelos das peças")
+    medicoes["hardware"] = _seguro(windows.ler_hardware)
+
     etapa("saúde dos discos")
     medicoes["saude_discos"] = _seguro(windows.ler_saude_discos)
     medicoes["erros_discos"] = _seguro(windows.ler_erros_discos)
@@ -77,7 +81,7 @@ def coletar_tudo(avisar=None):
     etapa("temperaturas (LibreHardwareMonitor)")
     medicoes["temperaturas"] = _seguro(sensores.ler_temperaturas)
 
-    so_windows = {"saude_discos", "erros_discos", "desligamentos_inesperados",
+    so_windows = {"hardware", "saude_discos", "erros_discos", "desligamentos_inesperados",
                   "ultima_inicializacao", "programas_inicializacao"}
     indisponivel = []
     for chave, motivo in MOTIVO.items():

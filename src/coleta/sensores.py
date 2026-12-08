@@ -136,7 +136,7 @@ ICONE_POR_TIPO = {
 _computador = None  # a biblioteca é aberta uma vez por execução
 ultimo_erro_integrado = ""
 # A biblioteca não pode ser lida por duas partes do programa ao mesmo tempo
-# (a medição completa e a leitura ao vivo da apresentação).
+# (a medição completa e a leitura extra das peças 3D).
 trava_biblioteca = threading.RLock()
 
 
@@ -252,17 +252,18 @@ def _ler_pecas_integrado(pasta=PASTA_LHM, leituras=3, intervalo=0.7):
 
 
 # ---------------------------------------------------------------------------
-# Leitura AO VIVO (usada pela apresentação de abertura da interface)
+# Leituras extras dos sensores (usadas pelas peças 3D do resultado da medição):
+# frequência, uso da placa de vídeo, ventoinhas e temperatura da placa-mãe
 # ---------------------------------------------------------------------------
 def _numero(valor):
     return float(valor) if isinstance(valor, (int, float)) else None
 
 
-def resumir_ao_vivo(pecas):
+def resumir_sensores_extras(pecas):
     """
     pecas = [(tipo_da_peca, nome_da_peca, [(tipo_do_sensor, nome_do_sensor, valor), ...]), ...]
-    (o mesmo formato que a biblioteca entrega). Devolve só o que a apresentação mostra:
-    {"cpu": {...}, "gpu": {...}, "discos": [...], "ventoinhas": [...]}.
+    (o mesmo formato que a biblioteca entrega). Devolve só o que as peças 3D mostram:
+    {"cpu": {...}, "gpu": {...}, "discos": [...], "ventoinhas": [...], "placa_temp_c": ...}.
     """
     def achar(sensores, tipo, nomes=(), excluir=()):
         candidatos = [(n.lower(), v) for t, n, v in sensores if t == tipo and _numero(v) is not None]
@@ -278,7 +279,7 @@ def resumir_ao_vivo(pecas):
                    if t == tipo and _numero(v) is not None and n.lower().startswith(comeca)]
         return max(valores) if valores else None
 
-    resumo = {"cpu": None, "gpu": None, "discos": [], "ventoinhas": []}
+    resumo = {"cpu": None, "gpu": None, "discos": [], "ventoinhas": [], "placa_temp_c": None}
     for tipo, nome, sensores in pecas:
         if tipo == "Cpu" and resumo["cpu"] is None:
             temp = achar(sensores, "Temperature", PREFERIDOS["cpu"]) or maximo(sensores, "Temperature", "core")
@@ -305,13 +306,21 @@ def resumir_ao_vivo(pecas):
             for t, n, v in sensores:
                 if t == "Fan" and _numero(v) and float(v) > 0:
                     resumo["ventoinhas"].append({"origem": "gabinete", "rpm": float(v)})
+            # temperatura da placa-mãe: prefere o sensor chamado "Motherboard"/"System";
+            # nunca usa os sensores do processador que a placa também mostra
+            temps = [(n.lower(), float(v)) for t, n, v in sensores
+                     if t == "Temperature" and _numero(v) and 5 < float(v) < 110 and "cpu" not in n.lower()]
+            preferidas = [v for n, v in temps if "motherboard" in n or "system" in n]
+            escolhidas = preferidas or [v for n, v in temps]
+            if escolhidas and resumo["placa_temp_c"] is None:
+                resumo["placa_temp_c"] = max(escolhidas)
     # a ventoinha que mais gira primeiro (é a que mais aparece no barulho)
     resumo["ventoinhas"].sort(key=lambda f: -f["rpm"])
     return resumo
 
 
-def ler_sensores_ao_vivo(pasta=PASTA_LHM):
-    """Uma leitura rápida de todos os sensores (temperatura, carga, frequência, ventoinhas)."""
+def ler_sensores_extras(pasta=PASTA_LHM):
+    """Uma leitura rápida de todos os sensores (temperatura, carga, frequência, ventoinhas, placa-mãe)."""
     if os.name != "nt" or not biblioteca_instalada(pasta):
         return None
     with trava_biblioteca:
@@ -332,7 +341,7 @@ def ler_sensores_ao_vivo(pasta=PASTA_LHM):
                               [(t, n, float(v)) for t, n, v in sensores if v is not None]))
         except Exception:
             return None
-    return resumir_ao_vivo(pecas)
+    return resumir_sensores_extras(pecas)
 
 
 def ler_temperaturas(endereco=ENDERECO_PADRAO):

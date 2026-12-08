@@ -50,118 +50,7 @@ html.intro-aberta, html.intro-aberta body { overflow: hidden; }
 }
 .legenda p { font-size: clamp(1rem, 1.6vw, 1.2rem); color: #a9c6bf; margin: 14px 0 0; line-height: 1.45; }
 
-/* ---------- Cena 1: botão de energia ---------- */
-.energia {
-  position: absolute; left: 50%; top: 46%; width: 96px; height: 96px; margin: -48px 0 0 -48px;
-  border-radius: 50%; display: grid; place-items: center;
-  border: 2px solid rgba(55, 226, 180, .25);
-  box-shadow: 0 0 calc(var(--brilho, 0) * 80px) calc(var(--brilho, 0) * 12px) rgba(55, 226, 180, .45),
-              inset 0 0 calc(var(--brilho, 0) * 30px) rgba(55, 226, 180, .35);
-  will-change: transform, opacity;
-}
-.energia svg { width: 44px; height: 44px; fill: none; stroke: var(--sinal); stroke-width: 2.4; stroke-linecap: round;
-  filter: drop-shadow(0 0 8px rgba(55, 226, 180, .8)); }
-
-/* ---------- Cena 3: o processador ---------- */
-.chip-palco {
-  position: absolute; inset: 0; display: grid; place-items: center;
-  transform-style: preserve-3d; pointer-events: none;
-}
-.chip {
-  --tam: min(44vmin, 440px);
-  width: var(--tam); height: var(--tam); position: relative;
-  transform-style: preserve-3d; will-change: transform;
-}
-.camada { position: absolute; transform-style: preserve-3d; will-change: transform; }
-
-.chip-sombra {
-  inset: -18%; border-radius: 30%;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, .7), transparent);
-  transform: translateZ(-120px);
-}
-.chip-substrato {
-  inset: 0; border-radius: 4%;
-  background:
-    repeating-linear-gradient(90deg, rgba(217, 179, 91, .55) 0 1.2%, transparent 1.2% 3.4%) top / 100% 4% no-repeat,
-    repeating-linear-gradient(90deg, rgba(217, 179, 91, .55) 0 1.2%, transparent 1.2% 3.4%) bottom / 100% 4% no-repeat,
-    repeating-linear-gradient(0deg, rgba(217, 179, 91, .55) 0 1.2%, transparent 1.2% 3.4%) left / 4% 100% no-repeat,
-    repeating-linear-gradient(0deg, rgba(217, 179, 91, .55) 0 1.2%, transparent 1.2% 3.4%) right / 4% 100% no-repeat,
-    repeating-linear-gradient(45deg, rgba(55, 226, 180, .07) 0 2px, transparent 2px 14px),
-    radial-gradient(circle at 30% 25%, #145a49, #0b3a30 55%, #072a23);
-  box-shadow: 0 0 0 1px rgba(55, 226, 180, .25), inset 0 0 40px rgba(0, 0, 0, .5);
-}
-.chip-borda {
-  inset: 0; border-radius: 4%; background: #051c17;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, .6);
-}
-.chip-pinos {
-  inset: 6%; border-radius: 3%;
-  background: radial-gradient(circle, #e8c56d 0 26%, #8c6a22 30%, transparent 34%) 0 0 / 5.5% 5.5%;
-  opacity: 0;
-}
-.chip-die {
-  inset: 29%; border-radius: 3%;
-  background: linear-gradient(135deg, #1a2230, #0b0f16);
-  box-shadow: 0 0 0 1px rgba(120, 200, 255, .25),
-              0 0 calc(var(--calor, 0) * 60px) calc(var(--calor, 0) * 8px) rgba(255, 140, 60, calc(var(--calor, 0) * .55)),
-              0 0 calc(var(--vida, 0) * 40px) rgba(55, 226, 180, calc(var(--vida, 0) * .45));
-  display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 1fr); gap: 6%; padding: 9%;
-}
-.nucleo {
-  border-radius: 6%;
-  background: linear-gradient(160deg, rgba(55, 226, 180, .18), rgba(55, 226, 180, .05));
-  box-shadow: inset 0 0 0 1px rgba(55, 226, 180, .3);
-  position: relative; overflow: hidden;
-}
-.nucleo::after {
-  content: ""; position: absolute; inset: 0;
-  background: radial-gradient(circle at 50% 50%, rgba(255, 170, 80, .95), rgba(255, 90, 40, .25) 60%, transparent 75%);
-  opacity: var(--calor-n, 0);
-}
-.nucleo::before {
-  content: ""; position: absolute; inset: 0;
-  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .07) 0 1px, transparent 1px 5px);
-}
-.chip-ihs {
-  inset: 11%; border-radius: 5%;
-  background:
-    radial-gradient(circle at var(--luz-x, 30%) var(--luz-y, 20%), rgba(255, 255, 255, .85), rgba(255, 255, 255, 0) 45%),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, .06) 0 1px, rgba(0, 0, 0, .03) 1px 3px),
-    linear-gradient(135deg, #e3e8ea 0%, #9aa4a9 38%, #dfe5e7 55%, #7b858a 100%);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .35), 0 18px 40px rgba(0, 0, 0, .45);
-  display: grid; place-items: center; overflow: hidden;
-}
-.chip-ihs .gravacao { text-align: center; color: rgba(15, 42, 46, .78); font-family: var(--mono); line-height: 1.25; }
-.chip-ihs .gravacao b { display: block; font-family: var(--texto); font-size: calc(var(--tam) * .085); letter-spacing: -.02em; }
-.chip-ihs .gravacao b span { color: #0d6b58; }
-.chip-ihs .gravacao small { font-size: calc(var(--tam) * .03); letter-spacing: .16em; }
-.chip-ihs .marca-pulso { width: 38%; margin: 0 auto 4%; display: block; stroke: #0d6b58; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-
-/* rótulos da vista explodida */
-.rotulo-chip {
-  position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 10px; opacity: 0;
-  font-family: var(--mono); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: #cfe9e2;
-  pointer-events: none; will-change: opacity, transform;
-}
-.rotulo-chip::before { content: ""; width: clamp(30px, 6vw, 80px); height: 1px; background: linear-gradient(90deg, transparent, var(--sinal)); }
-.rotulo-chip b { color: var(--sinal); font-weight: 700; }
-
-/* leitura do sensor do processador */
-.leitura-cpu {
-  position: absolute; left: clamp(24px, 7vw, 110px); top: clamp(80px, 14vh, 150px);
-  text-align: left; opacity: 0; pointer-events: none;
-}
-.leitura-cpu .numero { font-family: var(--mono); font-size: clamp(2.6rem, 7vw, 5.6rem); font-weight: 700; letter-spacing: -.04em; line-height: 1; }
-.leitura-cpu .numero small { font-size: .45em; color: #8fb3ab; }
-.leitura-cpu .sub { font-family: var(--mono); font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; color: #8fb3ab; }
-
-/* ---------- Cena 4: peças em 3D (montadas pelo intro-pecas.js) ---------- */
-#vitrine { position: absolute; inset: 0; pointer-events: none; }
-.peca {
-  position: absolute; left: 0; top: 0; width: 0; height: 0;
-  perspective: 900px; visibility: hidden; opacity: 0;
-  will-change: transform, opacity;
-}
+/* ---------- Peças em 3D (montadas pelo intro-pecas.js; usadas pela abertura e pela medição) ---------- */
 .peca-corpo { position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
 .caixa { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-style: preserve-3d; }
 .face { position: absolute; backface-visibility: hidden; overflow: hidden; box-sizing: border-box; }
@@ -171,15 +60,6 @@ html.intro-aberta, html.intro-aberta body { overflow: hidden; }
 .face.f-dir { filter: brightness(.62); }
 .face.f-baixo { filter: brightness(.45); }
 .face.f-tras { filter: brightness(.7); }
-
-.etiqueta-peca {
-  position: absolute; left: 0; top: 0; transform: translate(-50%, 0); white-space: nowrap;
-  font-family: var(--mono); font-size: .76rem; letter-spacing: .06em; color: #dff7ef;
-  background: rgba(8, 26, 29, .82); border: 1px solid rgba(55, 226, 180, .35); border-radius: 999px; padding: 4px 10px;
-  opacity: 0;
-}
-.peca[data-estado="atencao"] .etiqueta-peca { border-color: #f2b33d; color: #ffe2a6; }
-.peca[data-estado="alerta"] .etiqueta-peca { border-color: #ff6b5e; color: #ffc4bd; }
 
 /* hélices (placa de vídeo e ventoinha) */
 .ventoinha { position: absolute; top: 10px; border-radius: 50%;
@@ -277,40 +157,7 @@ html.intro-aberta, html.intro-aberta body { overflow: hidden; }
 .monitor-pe .face, .monitor-base .face { background: linear-gradient(90deg, #3a464a, #1a2225); }
 
 /* ficha com os números da peça em destaque */
-.ficha-peca {
-  position: absolute; left: 50%; top: 0; transform: translateX(-50%);
-  width: min(460px, 88vw); text-align: center; opacity: 0; visibility: hidden; pointer-events: none;
-}
-.ficha-topo { margin: 0; font-family: var(--mono); font-size: .78rem; letter-spacing: .16em; text-transform: uppercase; color: var(--sinal); }
-.ficha-selo { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: .66rem;
-  border: 1px solid currentColor; letter-spacing: .1em; }
-.ficha-selo.exemplo { color: #f2b33d; }
-.ficha-nome { margin: 6px 0 0; color: #a9c6bf; font-size: .95rem; min-height: 1.2em; }
-.ficha-numero { margin: 2px 0 0; font-weight: 800; font-size: clamp(2.6rem, 6vw, 4rem); line-height: 1; color: #f2fbf8; letter-spacing: -.03em; }
-.ficha-numero small { font-size: .38em; font-weight: 600; color: #a9c6bf; margin-left: 8px; letter-spacing: 0; }
-.ficha-peca[data-estado="atencao"] .ficha-numero { color: #ffd27a; }
-.ficha-peca[data-estado="alerta"] .ficha-numero { color: #ff8a7e; }
-.ficha-detalhes { margin: 10px 0 0; font-family: var(--mono); font-size: .8rem; color: #8fb3ab; letter-spacing: .03em; line-height: 1.6; }
-.vitrine-legenda h2 { font-size: clamp(1.6rem, 3.6vw, 2.8rem); }
-.vitrine-legenda p { font-family: var(--mono); font-size: .8rem; letter-spacing: .08em; margin-top: 8px; }
-
-/* ---------- Cena 5: inteligência ---------- */
-.pilares {
-  position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%);
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(14px, 4vw, 60px);
-  width: min(980px, 88vw); pointer-events: none;
-}
-.pilar {
-  text-align: center; opacity: 0; will-change: transform, opacity;
-  padding: 22px 14px; border-radius: 18px;
-  background: rgba(10, 34, 38, .6); border: 1px solid rgba(55, 226, 180, .2);
-}
-.pilar .num { font-family: var(--mono); color: var(--sinal); font-size: .8rem; letter-spacing: .16em; }
-.pilar h3 { font-size: clamp(1.2rem, 2.6vw, 1.9rem); margin: 6px 0 6px; color: #f2fbf8; }
-.pilar p { margin: 0; color: #a9c6bf; font-size: clamp(.85rem, 1.3vw, 1rem); }
-.pilar.decide { border-color: var(--sinal); background: rgba(55, 226, 180, .1); }
-
-/* ---------- Cenas 6 e 7: identidade e transição ---------- */
+/* ---------- Final: a logo da tela vira a logo do painel ---------- */
 .intro-logo {
   position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 12px;
   transform-origin: 0 0; opacity: 0; will-change: transform, opacity; pointer-events: none;
@@ -371,16 +218,32 @@ html.intro-aberta, html.intro-aberta body { overflow: hidden; }
 .btn-apresentacao:hover { color: #e9f5f1; border-color: var(--sinal); }
 .topo-direita { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
+/* ---------- O computador que se monta ---------- */
+.intro-cena { position: absolute; inset: 0; perspective: 1800px; perspective-origin: 50% 40%; pointer-events: none; }
+#intro .legenda { top: clamp(80px, 15vh, 150px); bottom: auto; max-width: min(440px, 38vw); }
+#intro .legenda h2 { font-size: clamp(1.8rem, 3.6vw, 3rem); }
+/* antes de ligar: ventoinhas paradas, luzes apagadas, tela preta */
+.intro-cena:not(.ligado) .rotor { animation-play-state: paused; }
+.intro-cena:not(.ligado) .led { background: #1c2827; box-shadow: none; animation: none; }
+.intro-cena:not(.ligado) .fan-anel, .intro-cena:not(.ligado) .gpu-friso, .intro-cena:not(.ligado) .ram-led .face { filter: brightness(.35) saturate(.3); box-shadow: none; }
+.intro-cena .mon-tela { display: none; }
+.intro-cena .monitor .f-frente { background: #030809; }
+.tela-boot {
+  position: absolute; inset: 8px; border-radius: 3px; opacity: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: radial-gradient(circle at 50% 45%, #0f3a3d, #071b1e 75%);
+  color: #f2fbf8; font-family: var(--texto);
+}
+.tela-boot svg { width: 46px; height: 46px; fill: none; stroke: var(--sinal); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round;
+  filter: drop-shadow(0 0 6px rgba(55, 226, 180, .8)); }
+.tela-boot b { font-size: 20px; letter-spacing: -.01em; } .tela-boot b span { color: var(--sinal); }
+.boot-barra { display: block; width: 120px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .12); overflow: hidden; margin-top: 6px; }
+.boot-barra i { display: block; height: 100%; background: var(--sinal); transform-origin: 0 50%; transform: scaleX(0); }
+.tela-boot small { font-family: var(--mono); font-size: 9px; letter-spacing: .2em; text-transform: uppercase; color: #8fb3ab; }
+
 @media (max-width: 700px) {
-  .legenda[data-cena="4"] { display: none; }   /* no celular as etiquetas das peças já dizem tudo */
-  .ficha-detalhes { font-size: .72rem; }
-  .vitrine-legenda { top: 64px; }
   .intro-trilho { display: none; }
-  .legenda { bottom: 90px; }
-  .pilares { grid-template-columns: 1fr; gap: 10px; top: 52%; }
-  .pilar { padding: 12px; }
-  .leitura-cpu { top: 70px; }
-  .rotulo-chip { font-size: .66rem; }
+  #intro .legenda { top: 70px; max-width: 88vw; }
 }
 @media (prefers-reduced-motion: reduce) {
   .intro-dica .rato::after { animation: none; }

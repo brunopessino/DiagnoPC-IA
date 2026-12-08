@@ -11,58 +11,14 @@
 </head>
 <body>
   <!-- ============ APRESENTAÇÃO (a rolagem controla as animações) ============ -->
-  <div id="intro" tabindex="-1" hidden aria-label="Apresentação do DiagnoPC IA">
+  <div id="intro" tabindex="-1" hidden aria-label="Abertura do DiagnoPC IA">
     <div class="intro-trilha">
       <div class="intro-palco">
         <div class="intro-fundo" id="intro-fundo">
           <canvas id="intro-canvas" aria-hidden="true"></canvas>
 
-          <div class="energia" id="cena-energia" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>
-          </div>
-
-          <div class="chip-palco" aria-hidden="true">
-            <div class="chip" id="chip">
-              <div class="camada chip-sombra"></div>
-              <div class="camada chip-borda"></div>
-              <div class="camada chip-pinos" id="chip-pinos"></div>
-              <div class="camada chip-substrato" id="chip-substrato"></div>
-              <div class="camada chip-die" id="chip-die">
-                <div class="nucleo"></div><div class="nucleo"></div><div class="nucleo"></div><div class="nucleo"></div>
-                <div class="nucleo"></div><div class="nucleo"></div><div class="nucleo"></div><div class="nucleo"></div>
-              </div>
-              <div class="camada chip-ihs" id="chip-ihs">
-                <div class="gravacao">
-                  <svg class="marca-pulso" viewBox="0 0 32 14"><polyline points="1,8 7,8 10,2 15,13 19,5 22,8 31,8"/></svg>
-                  <b>Diagno<span>PC</span></b>
-                  <small>DPC·IA · 2026</small>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="rotulo-chip" id="rotulo-ihs" aria-hidden="true"><b>01</b> Tampa metálica · dissipa o calor</div>
-          <div class="rotulo-chip" id="rotulo-die" aria-hidden="true"><b>02</b> Núcleos · onde tudo é calculado</div>
-          <div class="rotulo-chip" id="rotulo-sub" aria-hidden="true"><b>03</b> Substrato · leva a energia</div>
-          <div class="rotulo-chip" id="rotulo-pin" aria-hidden="true"><b>04</b> Contatos · conversam com a placa</div>
-          <div class="leitura-cpu" id="leitura-cpu" aria-hidden="true">
-            <div class="sub">sensor · processador</div>
-            <div class="numero"><span id="temp-cpu">32</span><small> °C</small></div>
-            <div class="sub" id="freq-cpu">0,8 GHz</div>
-          </div>
-
-          <div id="vitrine" aria-hidden="true"></div>
-          <div class="ficha-peca" id="ficha-peca" aria-hidden="true">
-            <p class="ficha-topo"><span id="ficha-titulo">Processador</span> <span class="ficha-selo" id="ficha-selo">ao vivo</span></p>
-            <p class="ficha-nome" id="ficha-nome"></p>
-            <p class="ficha-numero"><span id="ficha-numero">--</span><small id="ficha-unidade"></small></p>
-            <p class="ficha-detalhes" id="ficha-detalhes"></p>
-          </div>
-
-          <div class="pilares" id="pilares" aria-hidden="true">
-            <div class="pilar"><div class="num">01 · MEDIR</div><h3>Sensores</h3><p>O hardware fala por números.</p></div>
-            <div class="pilar"><div class="num">02 · ENTENDER</div><h3>Inteligência artificial</h3><p>Lê o problema com as suas palavras.</p></div>
-            <div class="pilar decide"><div class="num">03 · DECIDIR</div><h3>13 regras</h3><p>Baseadas em fabricantes. A palavra final é delas.</p></div>
-          </div>
+          <!-- o computador que se monta: placa-mãe e peças em CSS 3D (intro.js + intro-pecas.js) -->
+          <div class="intro-cena" id="intro-cena" aria-hidden="true"><div class="montagem-camera" id="intro-camera"></div></div>
 
           <div class="intro-logo" id="intro-logo" aria-hidden="true">
             <span class="logo"><svg viewBox="0 0 32 32"><polyline points="2,17 9,17 12,9 17,25 21,13 24,17 30,17"/></svg></span>
@@ -70,22 +26,24 @@
           </div>
           <p class="slogan" id="slogan" aria-hidden="true">Medir · Entender · Decidir</p>
 
-          <div class="legenda" data-cena="1"><p class="kicker">01 · Despertar</p><h2>Todo computador<br>conta uma história.</h2><p>Basta saber ouvir.</p></div>
-          <div class="legenda direita" data-cena="2"><p class="kicker">02 · Energia</p><h2>A energia percorre<br>cada trilha.</h2><p>Milhares de caminhos, um destino.</p></div>
-          <div class="legenda" data-cena="3a"><p class="kicker">03 · Processador</p><h2>O coração<br>da máquina.</h2><p>Bilhões de cálculos por segundo, num quadrado de poucos centímetros.</p></div>
-          <div class="legenda" data-cena="3b"><p class="kicker">03 · Por dentro</p><h2>Cada camada<br>tem uma função.</h2><p>E cada uma pode esquentar, falhar ou avisar.</p></div>
-          <div class="legenda topo-centro vitrine-legenda" data-cena="4v"><p class="kicker">04 · Peça por peça</p><h2>Este computador, agora.</h2><p id="vitrine-origem">Lendo os sensores…</p></div>
-          <div class="legenda direita" data-cena="4"><p class="kicker">04 · Componentes e sensores</p><h2>Tudo é medido.</h2><p>Memória, disco, temperatura, rede, registros do Windows.</p></div>
-          <div class="legenda topo-centro" data-cena="5"><p class="kicker">05 · Inteligência</p><h2>Números viram respostas.</h2></div>
+          <div class="legenda" data-cena="inicio"><p class="kicker">DiagnoPC IA</p><h2>Todo computador<br>começa em peças.</h2><p>Role para montar este.</p></div>
+          <div class="legenda" data-cena="placa"><p class="kicker">01 · Placa-mãe</p><h2>Tudo começa<br>pela placa-mãe.</h2><p>É nela que cada peça se conecta e conversa com as outras.</p></div>
+          <div class="legenda" data-cena="cpu"><p class="kicker">02 · Processador</p><h2>O processador<br>encaixa no soquete.</h2><p>Faz os cálculos. O DiagnoPC lê a temperatura e o uso dele.</p></div>
+          <div class="legenda" data-cena="ram"><p class="kicker">03 · Memória RAM</p><h2>Os pentes de memória<br>entram nos slots.</h2><p>Guardam o que está aberto agora. O DiagnoPC mede quanto está em uso.</p></div>
+          <div class="legenda" data-cena="gpu"><p class="kicker">04 · Placa de vídeo</p><h2>A placa de vídeo<br>desce no slot.</h2><p>Desenha a imagem na tela. O DiagnoPC lê a temperatura e as ventoinhas dela.</p></div>
+          <div class="legenda" data-cena="m2"><p class="kicker">05 · Armazenamento</p><h2>O SSD entra<br>no slot M.2.</h2><p>Guarda os seus arquivos. O DiagnoPC confere o espaço livre e a saúde (SMART).</p></div>
+          <div class="legenda" data-cena="ventoinha"><p class="kicker">06 · Ventoinha</p><h2>A ventoinha tira<br>o calor de dentro.</h2><p>O DiagnoPC lê a rotação dela.</p></div>
+          <div class="legenda" data-cena="mesa"><p class="kicker">07 · Monitor e internet</p><h2>Monitor e roteador<br>completam a mesa.</h2><p>O DiagnoPC lê os registros do Windows e testa a conexão.</p></div>
+          <div class="legenda" data-cena="ligar"><p class="kicker">08 · Ligando</p><h2>Tudo no lugar.<br>Hora de ligar.</h2></div>
         </div>
 
         <div class="intro-barra" id="intro-barra"></div>
-        <nav class="intro-trilho" id="intro-trilho" aria-label="Cenas da apresentação"></nav>
-        <button class="intro-pular" id="intro-pular" type="button">Pular apresentação</button>
+        <nav class="intro-trilho" id="intro-trilho" aria-label="Etapas da abertura"></nav>
+        <button class="intro-pular" id="intro-pular" type="button">Pular abertura</button>
         <div class="intro-dica" id="intro-dica" aria-hidden="true"><span class="rato"></span>role para continuar</div>
-        <p class="sr-only">Apresentação animada: o computador desperta, a energia percorre os circuitos, o processador é mostrado por dentro,
-          as peças do computador aparecem em 3D com os números lidos dele naquele momento (temperatura do processador e da placa de vídeo, memória em uso, espaço e saúde do disco, ventoinha, bateria, internet e Windows), a inteligência do DiagnoPC IA é revelada e a apresentação se transforma no painel do sistema.
-          Use o botão Pular apresentação para ir direto ao painel.</p>
+        <p class="sr-only">Abertura animada: um computador se monta peça por peça (placa-mãe, processador, memória RAM, placa de vídeo, SSD, ventoinha, monitor e roteador),
+          liga, a tela mostra o DiagnoPC IA iniciando e a abertura se transforma no painel do sistema.
+          Use o botão Pular abertura para ir direto ao painel.</p>
       </div>
     </div>
   </div>
@@ -97,7 +55,7 @@
       <span class="marca-texto">Diagno<b>PC</b> <span class="marca-ia">IA</span></span>
     </button>
     <div class="topo-direita">
-      <button class="btn-apresentacao" id="btn-apresentacao" type="button" title="Ver a apresentação de novo">▶ Apresentação</button>
+      <button class="btn-apresentacao" id="btn-apresentacao" type="button" title="Ver a abertura de novo">▶ Abertura</button>
       <span class="status-ia" id="status-ia">verificando IAs…</span>
     </div>
   </header>
@@ -135,15 +93,15 @@
     <!-- ===================== MEDIÇÕES ===================== -->
     <section class="tela" id="tela-medicoes" hidden>
       <h1>Medições automáticas</h1>
-      <!-- Montagem 3D: o computador se remonta peça por peça com o resultado da medição (montagem.js) -->
+      <!-- Resultado da medição em 3D: uma peça por rolagem e, no fim, o computador montado (montagem.js) -->
       <div class="montagem" id="montagem" hidden>
         <div class="montagem-palco">
           <div class="montagem-cena" aria-hidden="true"><div class="montagem-camera" id="montagem-camera"></div></div>
           <div class="montagem-titulo" id="montagem-titulo" aria-hidden="true">
             <p class="mt-kicker" id="montagem-kicker-medindo">Lendo os sensores…</p>
             <p class="mt-kicker mt-pronto">Medição concluída</p>
-            <h2 class="mt-pronto">Agora o seu computador se remonta, peça por peça.</h2>
-            <p class="mt-pronto mt-dica">Role a página para encaixar cada peça <span aria-hidden="true">↓</span></p>
+            <h2 class="mt-pronto">Seu computador foi lido. Veja peça por peça.</h2>
+            <p class="mt-pronto mt-dica">Role a página para ver a próxima peça <span aria-hidden="true">↓</span> · arraste para girar</p>
           </div>
           <div class="montagem-ficha" id="montagem-ficha" aria-hidden="true">
             <div class="mf-corpo">

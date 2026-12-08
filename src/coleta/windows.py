@@ -155,3 +155,79 @@ def ler_capacidade_bateria():
     if not isinstance(atual, int) or not isinstance(original, int) or original <= 0 or atual <= 0:
         return None
     return {"saude_percentual": round(min(atual / original, 1.0) * 100)}
+
+
+# ---------------------------------------------------------------------------
+# Quais são as peças (modelo do processador, da placa-mãe, da placa de vídeo...)
+# Não precisa de administrador.
+# ---------------------------------------------------------------------------
+TEXTOS_VAZIOS = {"", "to be filled by o.e.m.", "default string", "system product name", "not applicable",
+                 "none", "not specified", "system manufacturer", "o.e.m.", "unknown", "base board", "undefined"}
+
+
+def _texto(valor):
+    texto = " ".join(str(valor or "").split())
+    return "" if texto.lower() in TEXTOS_VAZIOS else texto
+
+
+def normalizar_hardware(dados):
+    """Organiza a resposta do PowerShell (separado para poder ser testado fora do Windows)."""
+    if not isinstance(dados, dict):
+        return None
+    cpu = dados.get("cpu") or {}
+    placa = dados.get("placa") or {}
+    bios = dados.get("bios") or {}
+    computador = dados.get("computador") or {}
+    so = dados.get("sistema") or {}
+    pentes = [m for m in como_lista(dados.get("memoria")) if isinstance(m, dict)]
+    videos = [v for v in como_lista(dados.get("video")) if isinstance(v, dict)]
+
+    def inteiro(v):
+        return int(v) if isinstance(v, (int, float)) and v > 0 else None
+
+    capacidades = [round(m["Capacity"] / 1024 ** 3) for m in pentes if isinstance(m.get("Capacity"), (int, float))]
+    velocidades = [inteiro(m.get("ConfiguredClockSpeed")) or inteiro(m.get("Speed")) for m in pentes]
+    velocidades = [v for v in velocidades if v]
+    fabricantes = [_texto(m.get("Manufacturer")) for m in pentes if _texto(m.get("Manufacturer"))]
+    nome_so = _texto(so.get("Caption")).replace("Microsoft ", "")
+    return {
+        "processador": {
+            "nome": _texto(cpu.get("Name")),
+            "nucleos": inteiro(cpu.get("NumberOfCores")),
+            "threads": inteiro(cpu.get("NumberOfLogicalProcessors")),
+            "mhz_max": inteiro(cpu.get("MaxClockSpeed")),
+        },
+        "placa_mae": {"fabricante": _texto(placa.get("Manufacturer")), "modelo": _texto(placa.get("Product"))},
+        "bios": {"versao": _texto(bios.get("SMBIOSBIOSVersion")), "data": _texto(bios.get("Data"))},
+        "computador": {
+            "fabricante": _texto(computador.get("Manufacturer")),
+            "modelo": _texto(computador.get("Model")),
+            "notebook": computador.get("PCSystemType") == 2,
+        },
+        "video": [{"nome": _texto(v.get("Name")), "driver": _texto(v.get("DriverVersion"))}
+                  for v in videos if _texto(v.get("Name"))],
+        "memoria": {
+            "pentes": len(capacidades),
+            "gb_por_pente": capacidades,
+            "mhz": max(velocidades) if velocidades else None,
+            "fabricante": fabricantes[0] if fabricantes else "",
+        },
+        "windows": {"nome": nome_so, "build": _texto(so.get("BuildNumber"))},
+    }
+
+
+def ler_hardware():
+    dados = powershell_json(
+        "$c = Get-CimInstance Win32_Processor | Select-Object -First 1 Name, NumberOfCores, "
+        "NumberOfLogicalProcessors, MaxClockSpeed; "
+        "$b = Get-CimInstance Win32_BaseBoard | Select-Object -First 1 Manufacturer, Product; "
+        "$i = Get-CimInstance Win32_BIOS | Select-Object -First 1 SMBIOSBIOSVersion, "
+        "@{n='Data';e={ if ($_.ReleaseDate) { $_.ReleaseDate.ToString('dd/MM/yyyy') } else { '' } }}; "
+        "$s = Get-CimInstance Win32_ComputerSystem | Select-Object -First 1 Manufacturer, Model, PCSystemType; "
+        "$v = @(Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion); "
+        "$m = @(Get-CimInstance Win32_PhysicalMemory | Select-Object Capacity, Speed, ConfiguredClockSpeed, Manufacturer); "
+        "$o = Get-CimInstance Win32_OperatingSystem | Select-Object -First 1 Caption, BuildNumber; "
+        "[pscustomobject]@{cpu=$c; placa=$b; bios=$i; computador=$s; video=$v; memoria=$m; sistema=$o} "
+        "| ConvertTo-Json -Depth 4"
+    )
+    return normalizar_hardware(dados)

@@ -693,7 +693,7 @@ def test_pecas_sem_temperatura_aparecem_como_nao_lidas():
     assert pecas_medidas.br(1234.5, 1) == "1.234,5"
 
 
-def test_ao_vivo_resume_sensores_da_biblioteca():
+def test_sensores_extras_resumem_a_biblioteca():
     from coleta import sensores
     pecas = [
         ("Cpu", "AMD Ryzen 5 5600", [("Temperature", "Core (Tctl/Tdie)", 54.0), ("Clock", "Core #1", 4400.0),
@@ -702,43 +702,72 @@ def test_ao_vivo_resume_sensores_da_biblioteca():
         ("GpuNvidia", "NVIDIA GeForce RTX 3060", [("Temperature", "GPU Core", 60.0), ("Load", "GPU Core", 14.0),
                                                   ("Fan", "GPU Fan 1", 1240.0)]),
         ("Storage", "Kingston NV2", [("Temperature", "Temperature", 41.0)]),
-        ("Motherboard", "B550", [("Fan", "Fan #1", 980.0), ("Fan", "Fan #2", 0.0)]),
+        ("Motherboard", "B550", [("Fan", "Fan #1", 980.0), ("Fan", "Fan #2", 0.0),
+                                 ("Temperature", "CPU", 61.0), ("Temperature", "System", 36.0)]),
     ]
-    r = sensores.resumir_ao_vivo(pecas)
+    r = sensores.resumir_sensores_extras(pecas)
     assert r["cpu"] == {"nome": "AMD Ryzen 5 5600", "temp_c": 54.0, "mhz": 4400.0, "carga": 21.0}
     assert r["gpu"]["nome"] == "NVIDIA GeForce RTX 3060" and r["gpu"]["temp_c"] == 60.0   # a dedicada vence a integrada
     assert r["discos"] == [{"nome": "Kingston NV2", "temp_c": 41.0}]
     assert [f["rpm"] for f in r["ventoinhas"]] == [1240.0, 980.0]                          # parada (0 rpm) fica de fora
+    assert r["placa_temp_c"] == 36.0                     # o sensor "CPU" da placa não conta como placa-mãe
 
 
-def test_ao_vivo_monta_resposta_sem_inventar_numeros():
-    from coleta import ao_vivo
-    rapidas = {"carga": 12.0, "nucleos": 8, "ghz": 3.6, "ram": {"total_gb": 16.0, "usada_gb": 8.0, "uso": 50},
-               "horas_ligado": 2.0, "disco": {"livre_gb": 100.0, "total_gb": 500.0, "livre_pct": 20.0}}
-    r = ao_vivo.montar(rapidas, None, {"saude_discos": [{"nome": "SSD", "tipo": "SSD", "saude": "Healthy"}], "internet": None})
-    assert r["cpu"]["temp_c"] is None and r["cpu"]["carga"] == 12.0 and r["cpu"]["ghz"] == 3.6
-    assert r["gpu"] is None and r["ventoinha"] is None and r["bateria"] is None and r["rede"] is None
-    assert r["disco"]["saude"] == "Healthy" and r["disco"]["livre_gb"] == 100.0
-    assert r["temperaturas_ao_vivo"] is False
+def test_modelos_das_pecas_ignoram_textos_de_fabrica():
+    from coleta import windows
+    hw = windows.normalizar_hardware({
+        "cpu": {"Name": "AMD Ryzen 5 5600 6-Core Processor   ", "NumberOfCores": 6,
+                "NumberOfLogicalProcessors": 12, "MaxClockSpeed": 3501},
+        "placa": {"Manufacturer": "ASUSTeK COMPUTER INC.", "Product": "TUF GAMING B550M-PLUS"},
+        "bios": {"SMBIOSBIOSVersion": "3607", "Data": "15/03/2024"},
+        "computador": {"Manufacturer": "System manufacturer", "Model": "System Product Name", "PCSystemType": 1},
+        "video": {"Name": "NVIDIA GeForce RTX 3060", "DriverVersion": "32.0.15.6094"},
+        "memoria": [{"Capacity": 8589934592, "Speed": 3200, "ConfiguredClockSpeed": 3200, "Manufacturer": "Kingston"},
+                    {"Capacity": 8589934592, "Speed": 3200, "ConfiguredClockSpeed": 3200, "Manufacturer": "Kingston"}],
+        "sistema": {"Caption": "Microsoft Windows 11 Home", "BuildNumber": "22631"},
+    })
+    assert hw["processador"]["nome"] == "AMD Ryzen 5 5600 6-Core Processor"
+    assert hw["computador"]["fabricante"] == "" and hw["computador"]["modelo"] == ""   # textos de fábrica
+    assert hw["video"] == [{"nome": "NVIDIA GeForce RTX 3060", "driver": "32.0.15.6094"}]  # um só vira lista
+    assert hw["memoria"] == {"pentes": 2, "gb_por_pente": [8, 8], "mhz": 3200, "fabricante": "Kingston"}
+    assert hw["windows"] == {"nome": "Windows 11 Home", "build": "22631"}
+    assert windows.normalizar_hardware(None) is None
 
 
-def test_rota_ao_vivo_nao_espera_a_trava_da_consulta():
-    import interface_web
-    assert "/api/ao-vivo" in interface_web.ROTAS_SEM_TRAVA
-    assert "/api/ao-vivo" not in interface_web.ROTAS
+def test_pecas_mostram_o_modelo_de_cada_peca_e_a_placa_mae():
+    import fatos_automaticos, pecas_medidas
+    medicoes = {
+        "memoria": {"total_gb": 16.0, "uso_percentual": 50.0},
+        "processador": {"uso_percentual": 10.0, "nucleos": 12},
+        "temperaturas": {"cpu": {"atual_c": 50.0, "maxima_c": 60.0}},
+        "hardware": {"processador": {"nome": "AMD Ryzen 5 5600", "nucleos": 6, "threads": 12, "mhz_max": 3501},
+                     "placa_mae": {"fabricante": "ASUS", "modelo": "B550M"}, "bios": {"versao": "3607", "data": "15/03/2024"},
+                     "computador": {"fabricante": "", "modelo": "", "notebook": False},
+                     "video": [{"nome": "Microsoft Basic Display Adapter", "driver": ""},
+                               {"nome": "NVIDIA GeForce RTX 3060", "driver": "32.0"}],
+                     "memoria": {"pentes": 2, "gb_por_pente": [8, 8], "mhz": 3200, "fabricante": "Kingston"},
+                     "windows": {"nome": "Windows 11 Home", "build": "22631"}},
+    }
+    pecas = {p["tipo"]: p for p in pecas_medidas.montar(medicoes, fatos_automaticos.interpretar(medicoes),
+                                                        {"placa_temp_c": 38.0})}
+    assert list(pecas)[:2] == ["cpu", "placa"]                     # a placa-mãe vem logo depois do processador
+    assert pecas["cpu"]["nome"] == "AMD Ryzen 5 5600" and "6 núcleos e 12 threads" in pecas["cpu"]["detalhes"]
+    assert pecas["placa"]["nome"] == "ASUS B550M" and pecas["placa"]["numero"] == "38"
+    assert pecas["gpu"]["nome"] == "NVIDIA GeForce RTX 3060" and pecas["gpu"]["motivo"]   # sem temperatura lida
+    assert "2 pentes de 8 GB a 3200 MHz" in pecas["ram"]["detalhes"]
 
 
 def test_apresentacao_existe_pode_ser_pulada_e_nao_usa_scripts_de_fora():
     web = Path(__file__).resolve().parent.parent / "src" / "web"
     html = (web / "index.html").read_text(encoding="utf-8")
     assert 'id="intro"' in html and 'id="intro-pular"' in html and 'id="btn-apresentacao"' in html
-    assert html.index("app.js") < html.index("intro.js")          # o app funciona mesmo sem a apresentação
+    assert html.index('src="app.js"') < html.index('src="intro.js"')          # o app funciona mesmo sem a apresentação
     assert "http://" not in html and "https://" not in html         # nada carregado da internet
     js = (web / "intro.js").read_text(encoding="utf-8")
     assert "prefers-reduced-motion" in js and "Escape" in js
-    assert html.index("intro-pecas.js") < html.index("intro.js")
+    assert html.index('src="intro-pecas.js"') < html.index('src="intro.js"')
     pecas = (web / "intro-pecas.js").read_text(encoding="utf-8")
-    assert "exemplo" in pecas and '"tela"' not in pecas   # ".tela" é a classe das telas do app
+    assert '"tela"' not in pecas   # ".tela" é a classe das telas do app (o app esconde tudo com ela)
     assert 'id="montagem"' in html and 'id="montagem-pular"' in html
     assert html.index('src="intro-pecas.js"') < html.index('src="montagem.js"')
 

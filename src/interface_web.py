@@ -27,8 +27,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 from base_conhecimento import AVISO_GERAL, CATEGORIAS, FATOS_ENTRADA, FONTES, REGRAS, SAIDAS
 from coleta import coletar_tudo
-from coleta.ao_vivo import ler_ao_vivo
-from coleta.sensores import ler_sensores_ao_vivo
+from coleta.sensores import ler_sensores_extras
 import pecas_medidas
 import diagnostico
 from executar import explicar, porque
@@ -97,7 +96,7 @@ def api_medir(_):
     sessao["medicoes"], sessao["interpretacao"] = medicoes, interpretacao
     temperaturas = medicoes.get("temperaturas") or {}
     try:
-        vivos = ler_sensores_ao_vivo()      # ventoinhas, uso da placa de vídeo e GHz (só para a montagem 3D)
+        vivos = ler_sensores_extras()      # ventoinhas, uso da placa de vídeo, GHz e placa-mãe (para as peças 3D)
     except Exception:
         vivos = None
     return {
@@ -224,15 +223,6 @@ def api_salvar(_):
     return {"caminho": app.salvar(texto)}
 
 
-def api_ao_vivo(_):
-    """Números do computador agora, para as peças da apresentação (não muda a consulta)."""
-    return ler_ao_vivo()
-
-
-# Rotas que só leem o computador e não mexem na consulta: não esperam a trava,
-# para a apresentação não ficar parada enquanto uma medição completa roda.
-ROTAS_SEM_TRAVA = {"/api/ao-vivo": api_ao_vivo}
-
 ROTAS = {
     "/api/inicio": api_inicio, "/api/medir": api_medir, "/api/pular-medicao": api_pular_medicao,
     "/api/entender": api_entender, "/api/categorias": api_categorias, "/api/proxima": api_proxima,
@@ -279,19 +269,15 @@ class Manipulador(SimpleHTTPRequestHandler):
         if not host_permitido(self.headers.get("Host")) or self.headers.get(CABECALHO_OBRIGATORIO) != "1":
             self._json({"erro": "acesso negado"}, 403)
             return
-        rota = ROTAS.get(self.path) or ROTAS_SEM_TRAVA.get(self.path)
+        rota = ROTAS.get(self.path)
         if rota is None:
             self._json({"erro": "rota não encontrada"}, 404)
             return
         try:
             tamanho = min(int(self.headers.get("Content-Length", 0)), 100_000)
             dados = json.loads(self.rfile.read(tamanho) or b"{}")
-            dados = dados if isinstance(dados, dict) else {}
-            if self.path in ROTAS_SEM_TRAVA:
-                self._json(rota(dados))
-            else:
-                with _trava:
-                    self._json(rota(dados))
+            with _trava:
+                self._json(rota(dados if isinstance(dados, dict) else {}))
         except Exception as erro:  # o erro aparece na tela, sem derrubar o servidor
             self._json({"erro": f"{type(erro).__name__}: {erro}"}, 500)
 

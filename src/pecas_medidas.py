@@ -6,7 +6,7 @@ Transforma as medições (coleta/coletor.py) e o que o diagnóstico concluiu del
 vídeo, disco, ventoinha, bateria, Windows e internet.
 
 Cada peça traz:
-  tipo, titulo        qual peça é
+  tipo, titulo        qual peça é (processador, placa-mãe, memória, placa de vídeo...)
   lido                se a medição conseguiu ler essa peça
   motivo              por que não foi lida (quando lido é False)
   numero, unidade     o número principal da ficha (já formatado em português)
@@ -19,12 +19,23 @@ Cada peça traz:
 Nada aqui é inventado: o que não foi medido fica sem número e aparece apagado na tela.
 """
 
-from coleta import ao_vivo
+import platform
 
 ORDEM_ESTADO = {"ok": 0, "atencao": 1, "alerta": 2}
 SAUDE_RUIM = {"Warning", "Unhealthy"}
 SEM_TEMPERATURA = ("Temperatura não lida. Abra o DiagnoPC como administrador "
                    "(o arquivo \"Abrir DiagnoPC IA.bat\" já faz isso) e instale os sensores.")
+
+
+def versao_windows():
+    """Reserva para quando a leitura dos modelos das peças falhar."""
+    if platform.system() != "Windows":
+        return platform.system() or ""
+    try:
+        compilacao = int(platform.version().split(".")[-1])
+    except (ValueError, IndexError):
+        compilacao = 0
+    return "Windows 11" if compilacao >= 22000 else f"Windows {platform.release()}"
 
 
 def br(valor, casas=0):
@@ -47,25 +58,54 @@ def montar(medicoes, interpretacao, vivos=None):
     temperaturas = m.get("temperaturas") or {}
     pecas = []
 
+    hw = m.get("hardware") or {}
+
     # ---- processador
     cpu_t = temperaturas.get("cpu")
     proc = m.get("processador")
     cpu_v = vivos.get("cpu") or {}
-    if cpu_t or proc:
-        p = _peca("cpu", "Processador", nome=cpu_v.get("nome") or "")
+    cpu_hw = hw.get("processador") or {}
+    if cpu_t or proc or cpu_hw.get("nome"):
+        p = _peca("cpu", "Processador", nome=cpu_hw.get("nome") or cpu_v.get("nome") or "")
         if cpu_t:
             p.update(numero=br(cpu_t["atual_c"]), unidade="°C")
             p["detalhes"].append(f"máxima na medição: {br(cpu_t['maxima_c'])} °C")
-        else:
+        elif proc:
             p.update(numero=br(proc["uso_percentual"]), unidade="% de uso", motivo=SEM_TEMPERATURA)
+        else:
+            p.update(motivo=SEM_TEMPERATURA)
         if proc and cpu_t:
             p["detalhes"].append(f"{br(proc['uso_percentual'])}% de uso durante a medição")
-        if cpu_v.get("mhz"):
-            p["detalhes"].append(f"{br(cpu_v['mhz'] / 1000, 1)} GHz")
-        if proc and proc.get("nucleos"):
+        if cpu_hw.get("nucleos") and cpu_hw.get("threads"):
+            p["detalhes"].append(f"{cpu_hw['nucleos']} núcleos e {cpu_hw['threads']} threads")
+        elif proc and proc.get("nucleos"):
             p["detalhes"].append(f"{proc['nucleos']} núcleos")
+        if cpu_v.get("mhz"):
+            p["detalhes"].append(f"{br(cpu_v['mhz'] / 1000, 1)} GHz agora")
+        elif cpu_hw.get("mhz_max"):
+            p["detalhes"].append(f"{br(cpu_hw['mhz_max'] / 1000, 1)} GHz de frequência base")
         p["visual"] = {"temp_c": cpu_t["atual_c"] if cpu_t else None,
                        "carga": proc["uso_percentual"] if proc else None}
+        pecas.append(p)
+
+    # ---- placa-mãe
+    placa = hw.get("placa_mae") or {}
+    bios = hw.get("bios") or {}
+    computador = hw.get("computador") or {}
+    placa_temp = vivos.get("placa_temp_c")
+    nome_placa = " ".join(x for x in (placa.get("fabricante"), placa.get("modelo")) if x)
+    if nome_placa or placa_temp is not None:
+        p = _peca("placa", "Placa-mãe", nome=nome_placa)
+        if placa_temp is not None:
+            p.update(numero=br(placa_temp), unidade="°C")
+        else:
+            p.update(unidade="°C", motivo=SEM_TEMPERATURA)
+        if bios.get("versao"):
+            p["detalhes"].append(f"BIOS {bios['versao']}" + (f", de {bios['data']}" if bios.get("data") else ""))
+        nome_pc = " ".join(x for x in (computador.get("fabricante"), computador.get("modelo")) if x)
+        if nome_pc and nome_pc != nome_placa:
+            p["detalhes"].append(f"{'notebook' if computador.get('notebook') else 'computador'}: {nome_pc}")
+        p["visual"] = {"temp_c": placa_temp}
         pecas.append(p)
 
     # ---- memória
@@ -74,6 +114,16 @@ def montar(medicoes, interpretacao, vivos=None):
         usada = memoria["total_gb"] * memoria["uso_percentual"] / 100
         p = _peca("ram", "Memória RAM", numero=br(memoria["uso_percentual"]), unidade="% em uso")
         p["detalhes"].append(f"{br(usada, 1)} de {br(memoria['total_gb'])} GB ocupados")
+        mem_hw = hw.get("memoria") or {}
+        if mem_hw.get("pentes"):
+            tamanhos = sorted(set(mem_hw["gb_por_pente"]))
+            texto = (f"{mem_hw['pentes']} pente{'s' if mem_hw['pentes'] > 1 else ''} de {tamanhos[0]} GB"
+                     if len(tamanhos) == 1 else f"{mem_hw['pentes']} pentes ({' + '.join(f'{t} GB' for t in mem_hw['gb_por_pente'])})")
+            if mem_hw.get("mhz"):
+                texto += f" a {mem_hw['mhz']} MHz"
+            p["detalhes"].append(texto)
+            if mem_hw.get("fabricante"):
+                p["nome"] = mem_hw["fabricante"]
         p["visual"] = {"uso": memoria["uso_percentual"], "total_gb": memoria["total_gb"], "usada_gb": usada}
         pecas.append(p)
     else:
@@ -82,17 +132,28 @@ def montar(medicoes, interpretacao, vivos=None):
     # ---- placa de vídeo
     gpu_t = temperaturas.get("gpu")
     gpu_v = vivos.get("gpu") or {}
-    if gpu_t:
-        p = _peca("gpu", "Placa de vídeo", nome=gpu_v.get("nome") or "",
-                  numero=br(gpu_t["atual_c"]), unidade="°C")
-        p["detalhes"].append(f"máxima na medição: {br(gpu_t['maxima_c'])} °C")
+    videos = [v for v in (hw.get("video") or []) if "basic" not in v["nome"].lower()
+              and "remote" not in v["nome"].lower()]
+    video = next((v for v in videos if gpu_v.get("nome") and v["nome"].lower() in gpu_v["nome"].lower()),
+                 videos[0] if videos else {})
+    if gpu_t or video:
+        p = _peca("gpu", "Placa de vídeo", nome=video.get("nome") or gpu_v.get("nome") or "")
+        if gpu_t:
+            p.update(numero=br(gpu_t["atual_c"]), unidade="°C")
+            p["detalhes"].append(f"máxima na medição: {br(gpu_t['maxima_c'])} °C")
+        else:
+            p.update(unidade="°C", motivo=SEM_TEMPERATURA)
         if gpu_v.get("carga") is not None:
             p["detalhes"].append(f"{br(gpu_v['carga'])}% de uso")
         if gpu_v.get("rpm"):
             p["detalhes"].append(f"ventoinhas a {br(gpu_v['rpm'])} rpm")
         elif gpu_v:
             p["detalhes"].append("ventoinhas paradas (normal com pouco uso)")
-        p["visual"] = {"temp_c": gpu_t["atual_c"], "rpm": gpu_v.get("rpm") or 0}
+        if video.get("driver"):
+            p["detalhes"].append(f"driver {video['driver']}")
+        if len(videos) > 1:
+            p["detalhes"].append("também tem: " + ", ".join(v["nome"] for v in videos if v is not video))
+        p["visual"] = {"temp_c": gpu_t["atual_c"] if gpu_t else None, "rpm": gpu_v.get("rpm") or 0}
         pecas.append(p)
     elif not cpu_t:
         # sem nenhuma temperatura não dá para saber se existe placa de vídeo dedicada
@@ -155,8 +216,9 @@ def montar(medicoes, interpretacao, vivos=None):
     inicio = m.get("ultima_inicializacao")
     programas = m.get("programas_inicializacao")
     if ligado or desligamentos or inicio or programas:
-        versao = ao_vivo._versao_windows()
-        p = _peca("windows", "Windows", nome=versao or "")
+        so = hw.get("windows") or {}
+        versao = so.get("nome") or versao_windows()
+        p = _peca("windows", "Windows", nome=versao + (f" (compilação {so['build']})" if so.get("build") else ""))
         if ligado:
             horas = ligado["horas_ligado"]
             if horas >= 48:
