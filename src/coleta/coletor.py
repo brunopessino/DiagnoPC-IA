@@ -25,7 +25,7 @@ MOTIVO = {
     "desligamentos_inesperados": "registro de desligamentos inesperados (só no Windows)",
     "ultima_inicializacao": "tempo da última inicialização (abra como administrador)",
     "programas_inicializacao": "programas que iniciam com o Windows (só no Windows)",
-    "temperaturas": "temperaturas (abra o LibreHardwareMonitor com o servidor web ligado)",
+    "temperaturas": "temperaturas",
 }
 
 
@@ -85,6 +85,8 @@ def coletar_tudo(avisar=None):
             continue
         if chave in so_windows and not windows.EH_WINDOWS:
             motivo = motivo.split(" (")[0] + " (só no Windows)"
+        if chave == "temperaturas":
+            motivo = f"temperaturas ({sensores.ultimo_erro_integrado or 'sensores indisponíveis'})"
         indisponivel.append(motivo)
     medicoes["indisponivel"] = indisponivel
     return medicoes

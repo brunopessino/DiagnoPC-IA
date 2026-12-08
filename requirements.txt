@@ -1,1 +1,3 @@
 psutil>=5.9
+# Leitura integrada das temperaturas (só no Windows)
+pythonnet>=3.0; sys_platform == "win32"

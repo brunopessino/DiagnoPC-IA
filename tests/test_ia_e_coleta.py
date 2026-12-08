@@ -124,6 +124,84 @@ def test_powershell_fora_do_windows_devolve_none():
         assert windows.powershell_json("Get-Date | ConvertTo-Json") is None
 
 
+def test_biblioteca_integrada_gera_a_mesma_leitura_do_servidor_web():
+    pecas = [("Cpu", "Intel Core i5", [("CPU Core #1", 60.0, 88.0), ("CPU Package", 62.0, 97.0)]),
+             ("GpuNvidia", "GeForce GTX 1650", [("GPU Core", 50.0, 70.0), ("GPU Hot Spot", 65.0, 95.0)]),
+             ("Memory", "Memória", [("Temp", 40.0, 41.0)])]  # tipo sem interesse: ignorado
+    resumo = sensores.resumir_temperaturas(sensores.arvore_a_partir_de_pecas(pecas))
+    assert resumo["cpu"] == {"atual_c": 62.0, "maxima_c": 97.0}
+    assert resumo["gpu"] == {"atual_c": 50.0, "maxima_c": 70.0}
+
+
+def test_biblioteca_fora_do_windows_explica_o_motivo():
+    if os.name != "nt":
+        assert sensores.ler_pecas_integrado() is None
+        assert "Windows" in sensores.ultimo_erro_integrado
+
+
+def test_sem_biblioteca_usa_o_servidor_web_e_informa_a_fonte():
+    original_integrado, original_json = sensores.ler_pecas_integrado, sensores.ler_json
+    sensores.ler_pecas_integrado = lambda: None
+    sensores.ler_json = lambda endereco=None: LHM_EXEMPLO
+    try:
+        resumo = sensores.ler_temperaturas()
+    finally:
+        sensores.ler_pecas_integrado, sensores.ler_json = original_integrado, original_json
+    assert resumo["fonte"] == "aplicativo (servidor web)"
+    assert resumo["cpu"]["maxima_c"] == 97.0
+
+
+# ============================================================ instalador dos sensores
+def test_instalador_escolhe_o_zip_do_aplicativo():
+    import instalar_sensores as inst
+    assets = [{"name": "LibreHardwareMonitor.NET.10.zip"}, {"name": "LibreHardwareMonitor.zip"},
+              {"name": "LibreHardwareMonitorLib.0.9.6.nupkg"}]
+    assert inst.escolher_arquivo(assets)["name"] == "LibreHardwareMonitor.zip"
+    assert inst.escolher_arquivo([{"name": "LibreHardwareMonitor-net472.zip"},
+                                  {"name": "LibreHardwareMonitor.NET.10.zip"}])["name"].endswith("net472.zip")
+    assert inst.escolher_arquivo([{"name": "x.nupkg"}]) is None
+
+
+def test_instalador_confere_sha256():
+    import hashlib
+    import instalar_sensores as inst
+    dados = b"conteudo"
+    certo = "sha256:" + hashlib.sha256(dados).hexdigest()
+    assert inst.conferir_sha256(dados, certo)
+    assert not inst.conferir_sha256(dados, "sha256:" + "0" * 64)
+    assert inst.conferir_sha256(dados, None)
+
+
+def test_instalador_extrai_e_sobe_a_dll_de_subpasta():
+    import tempfile
+    import zipfile
+    import instalar_sensores as inst
+    memoria = io.BytesIO()
+    with zipfile.ZipFile(memoria, "w") as z:
+        z.writestr("LibreHardwareMonitor/LibreHardwareMonitorLib.dll", b"dll")
+        z.writestr("LibreHardwareMonitor/HidSharp.dll", b"dep")
+    with tempfile.TemporaryDirectory() as pasta:
+        destino = os.path.join(pasta, "lhm")
+        assert inst.extrair(memoria.getvalue(), destino)
+        assert os.path.isfile(os.path.join(destino, "HidSharp.dll"))
+
+
+def test_instalador_recusa_zip_com_caminho_malicioso():
+    import tempfile
+    import zipfile
+    import instalar_sensores as inst
+    memoria = io.BytesIO()
+    with zipfile.ZipFile(memoria, "w") as z:
+        z.writestr("../fora.txt", b"x")
+    with tempfile.TemporaryDirectory() as pasta:
+        try:
+            inst.extrair(memoria.getvalue(), os.path.join(pasta, "lhm"))
+            assert False, "deveria recusar"
+        except ValueError:
+            pass
+        assert not os.path.exists(os.path.join(pasta, "fora.txt"))
+
+
 # ============================================================ medições -> fatos
 def test_ram_alta_confirma_fato_e_categoria():
     r = fa.interpretar(medicoes_base(memoria={"total_gb": 8.0, "uso_percentual": 95.0}))

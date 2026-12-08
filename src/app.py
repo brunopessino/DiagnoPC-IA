@@ -7,6 +7,7 @@ Como rodar (a partir da pasta do projeto):
     python src/app.py --so-coleta   -> só mostra as medições do computador
     python src/app.py --modelos     -> lista os modelos de IA que a sua chave enxerga
     python src/app.py --testar-ia   -> testa de verdade cada IA e modelo configurado
+    python src/app.py --instalar-sensores -> baixa o LibreHardwareMonitor para dentro do projeto
     python src/executar.py          -> DiagnoPC original (só perguntas), sem mudanças
 
 Etapas do diagnóstico completo:
@@ -296,6 +297,9 @@ def main(argumentos):
         diagnostico_completo(usar_ia=False)
     elif argumentos[0] == "--so-coleta":
         etapa_medicoes()
+    elif argumentos[0] == "--instalar-sensores":
+        import instalar_sensores
+        instalar_sensores.instalar()
     elif argumentos[0] == "--testar-ia":
         print("Testando cada IA e modelo configurado (uma pergunta mínima para cada)...\n")
         try:

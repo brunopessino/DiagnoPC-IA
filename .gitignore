@@ -9,3 +9,6 @@ __pycache__/
 .venv/
 .vscode/
 .idea/
+
+# LibreHardwareMonitor baixado pelo --instalar-sensores (não vai para o Git)
+ferramentas/

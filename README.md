@@ -45,7 +45,7 @@ Os arquivos `base_conhecimento.py`, `inferencia.py`, `executar.py` e `casos.py` 
 | Programas na inicialização | `Win32_StartupCommand` | não | evidência para `inicializacao_lenta` |
 | Bateria | `psutil` + WMI | às vezes | alerta abaixo de 60% da capacidade original |
 | Internet | conexão com 1.1.1.1 / 8.8.8.8 + DNS | não | indica a categoria Rede |
-| Temperaturas | [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) | o LHM pede | fato `aquecimento_ou_ruido` (CPU ≥ 95 °C ou GPU ≥ 90 °C) |
+| Temperaturas | biblioteca do [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) carregada no Python (pythonnet); plano B: servidor web do aplicativo | **sim** | fato `aquecimento_ou_ruido` (CPU ≥ 95 °C ou GPU ≥ 90 °C) |
 
 Uma medição só **confirma** um fato quando é clara. Quando é só uma pista, vira **evidência** e aparece junto da pergunta. Exemplo: o evento 41 também aparece quando alguém segura o botão de energia, então o sistema mostra a contagem e a pessoa confirma. Todos os limites ficam em `LIMITES`, no arquivo `src/fatos_automaticos.py`.
 
@@ -56,7 +56,7 @@ Uma medição só **confirma** um fato quando é clara. Quando é só uma pista,
 - **Relato isolado no prompt:** o texto da pessoa vai entre marcadores, e o prompt manda ignorar instruções escritas dentro dele.
 - **Chaves fora do código:** as chaves ficam no arquivo `.env` (que está no `.gitignore`) ou em variáveis de ambiente, e vão no cabeçalho da requisição, nunca na URL.
 - **Privacidade:** para a IA vão só o relato e o resumo das medições. Nome do computador, nome de usuário e arquivos nunca são enviados. Nos planos gratuitos, as empresas de IA podem usar o conteúdo enviado para melhorar os produtos delas, então **não escreva dados pessoais no relato**.
-- **Sem driver próprio:** o DiagnoPC IA não instala nada. As temperaturas só são lidas se a pessoa abrir o LibreHardwareMonitor. Use uma versão recente, que usa o driver PawnIO no lugar do antigo WinRing0, marcado como vulnerável pelo Windows Defender.
+- **Sem driver próprio:** o DiagnoPC IA não instala drivers. O `--instalar-sensores` baixa só a biblioteca do LibreHardwareMonitor, do GitHub oficial, confere o SHA-256 e recusa `.zip` com caminhos fora da pasta. As versões recentes usam o driver PawnIO no lugar do antigo WinRing0, marcado como vulnerável pelo Windows Defender.
 - **Funciona sem IA:** se todas as IAs falharem, o diagnóstico continua só com medições e regras, mostrando o motivo de cada falha.
 
 ## Instalação (Windows)
@@ -73,7 +73,11 @@ Uma medição só **confirma** um fato quando é clara. Quando é só uma pista,
    - **OpenRouter** (reserva 2): [openrouter.ai](https://openrouter.ai) → *Keys* → *Create Key*
 
    Basta uma chave para a IA funcionar; com as três, se uma estiver fora do ar ou sem cota, o programa passa para a próxima.
-5. **Temperaturas (opcional):** abra o LibreHardwareMonitor e ligue **Options → Remote Web Server → Run**.
+5. **Temperaturas (opcional):** rode uma vez
+   ```bash
+   python src/app.py --instalar-sensores
+   ```
+   Ele baixa o LibreHardwareMonitor do GitHub oficial para `ferramentas/` (fora do Git), confere o SHA-256 informado pelo GitHub e verifica o `pythonnet` e o driver **PawnIO**. A temperatura do processador exige o PawnIO instalado no Windows uma vez ([instalador oficial](https://github.com/namazso/PawnIO.Setup/releases)); o DiagnoPC não instala drivers. Depois disso, as temperaturas são lidas direto pela biblioteca, sem abrir programa nenhum (precisa de administrador). Plano B: abrir o aplicativo LibreHardwareMonitor e ligar **Options → Remote Web Server → Run**.
 
 ## Como usar
 
@@ -85,6 +89,7 @@ python src/app.py --sem-ia      # sem IA (medições + regras)
 python src/app.py --so-coleta   # só mostra as medições do computador
 python src/app.py --modelos     # lista os modelos de IA que a sua chave enxerga
 python src/app.py --testar-ia   # testa de verdade cada IA e modelo configurado
+python src/app.py --instalar-sensores  # baixa o LibreHardwareMonitor para dentro do projeto
 python src/executar.py          # DiagnoPC original, só perguntas
 ```
 
@@ -98,7 +103,7 @@ No Gemini, sem a variável `GEMINI_MODEL`, o programa tenta, em ordem: `gemini-3
 
 ```bash
 python tests/test_sistema.py      # 19 testes do motor de regras original
-python tests/test_ia_e_coleta.py  # 50 testes das partes novas
+python tests/test_ia_e_coleta.py  # 57 testes das partes novas
 ```
 
 Nenhum teste usa internet nem a chave real: as respostas da API e do LibreHardwareMonitor são simuladas. Eles cobrem a leitura dos sensores, a conversão de medições em fatos, a validação da IA, o filtro de segurança, a troca de modelo e de IA quando uma falha, a chave fora da URL e o fluxo completo de um disco com falha.
@@ -110,11 +115,12 @@ src/
   app.py                  programa principal (tela do terminal)
   diagnostico.py          junta medições, IA e regras
   fatos_automaticos.py    medições -> fatos e evidências (com os LIMITES)
+  instalar_sensores.py    baixa o LibreHardwareMonitor oficial para ferramentas/
   coleta/
     coletor.py            faz todas as leituras
     sistema.py            psutil: RAM, processador, disco, bateria, internet
     windows.py            PowerShell: SMART, eventos, inicialização, bateria
-    sensores.py           temperaturas do LibreHardwareMonitor
+    sensores.py           temperaturas: biblioteca integrada ou servidor web do LHM
   ia/
     provedores.py         fila de IAs: Gemini -> Groq -> OpenRouter
     gemini.py             cliente da API do Gemini (só biblioteca padrão)
@@ -135,7 +141,7 @@ Abrir DiagnoPC IA.bat     atalho para Windows (pede administrador)
 
 - Computador que não liga ou não dá imagem não roda o programa: nesses casos valem as perguntas.
 - As leituras de disco, eventos e bateria dependem do Windows e do fabricante; o que não puder ser lido aparece como indisponível.
-- Temperatura medida agora não mostra o pico do jogo: deixe o LibreHardwareMonitor aberto enquanto usa o PC para registrar a máxima.
+- Pela biblioteca integrada, a temperatura é medida durante o diagnóstico (algumas leituras seguidas). Para pegar o pico do jogo, rode o DiagnoPC logo depois de jogar, ou deixe o aplicativo LibreHardwareMonitor aberto durante o jogo (plano B), que guarda a máxima.
 - A IA pode errar. Por isso a decisão é das regras e a resposta da IA passa por validação e filtro.
 - A interface web do DiagnoPC original ainda não foi adaptada; esta versão roda no terminal.
 

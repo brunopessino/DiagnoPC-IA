@@ -117,6 +117,8 @@ def interpretar(medicoes, limites=LIMITES):
         if gpu:
             partes.append(f"placa de vídeo {gpu['atual_c']:.0f} °C (máx. {gpu['maxima_c']:.0f} °C)")
         texto = "Temperaturas normais: " + "; ".join(partes) + "."
+        if temperaturas.get("fonte"):
+            texto += f" (lidas pela {temperaturas['fonte']})"
         _achado(achados, "ok", texto)
         evidencia("aquecimento_ou_ruido", texto + " Se o problema só aparece em jogos, "
                   "deixe o LibreHardwareMonitor aberto enquanto joga para registrar a máxima.")
