@@ -62,3 +62,36 @@ def perguntar(url_base, chave, modelo, prompt, abrir=urllib.request.urlopen, tem
     except (KeyError, IndexError, TypeError):
         raise ErroIA("a IA não devolveu resposta.")
     return extrair_json(texto)
+
+
+# Palavras que indicam modelos que NÃO servem para conversa em texto
+# (áudio, voz, moderação, embeddings, sistemas com ferramentas)
+NAO_CONVERSA = ("whisper", "tts", "guard", "embed", "orpheus", "playai", "distil", "compound", "transcribe")
+# Palavras que indicam modelos maiores/melhores: estes vão para o começo da lista
+PREFERIDOS = ("120b", "70b", "versatile", "llama-4", "gpt-oss", "qwen", "kimi")
+
+
+def listar_modelos(url_base, chave, abrir=urllib.request.urlopen, tempo_limite=20):
+    """Pergunta ao provedor quais modelos existem hoje (GET /models). Devolve lista de ids."""
+    pedido = urllib.request.Request(
+        f"{url_base}/models", method="GET",
+        headers={"Authorization": f"Bearer {chave}", "User-Agent": USER_AGENT},
+    )
+    try:
+        with abrir(pedido, timeout=tempo_limite) as resposta:
+            dados = json.loads(resposta.read().decode("utf-8"))
+    except urllib.error.HTTPError as erro:
+        raise ErroIA(_mensagem_erro_http(erro))
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        raise ErroIA("não foi possível listar os modelos.")
+    ids = [m.get("id") for m in dados.get("data", []) if isinstance(m, dict)
+           and m.get("active", True) is not False]
+    return [i for i in ids if isinstance(i, str)]
+
+
+def escolher_modelos_de_conversa(ids, quantos=3):
+    """Filtra modelos de conversa e coloca os maiores primeiro."""
+    conversa = [i for i in ids if not any(p in i.lower() for p in NAO_CONVERSA)]
+    preferidos = [i for i in conversa if any(p in i.lower() for p in PREFERIDOS)]
+    outros = [i for i in conversa if i not in preferidos]
+    return (sorted(preferidos) + sorted(outros))[:quantos]

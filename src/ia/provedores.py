@@ -4,7 +4,7 @@ PROVEDORES DE IA - Gemini com duas reservas
 Ordem de tentativa (só entram os que tiverem chave no .env):
 
     1. Gemini (Google)   GEMINI_API_KEY      modelos em GEMINI_MODEL ou lista padrão
-    2. Groq              GROQ_API_KEY        modelo em GROQ_MODEL
+    2. Groq              GROQ_API_KEY        modelo em GROQ_MODEL ou descoberto no Groq
     3. OpenRouter        OPENROUTER_API_KEY  modelo em OPENROUTER_MODEL
 
 Se um provedor falhar por qualquer motivo (sobrecarga, cota, chave, internet),
@@ -24,7 +24,10 @@ RESERVAS = {
         "url": "https://api.groq.com/openai/v1",
         "chave": "GROQ_API_KEY",
         "variavel_modelo": "GROQ_MODEL",
-        "modelos": ("llama-3.3-70b-versatile", "llama-3.1-8b-instant"),
+        # Sem lista fixa: o Groq troca os modelos com frequência. O programa pergunta
+        # ao Groq quais existem hoje (GET /models) e escolhe até 3 de conversa.
+        "modelos": (),
+        "descobrir": True,
     },
     "openrouter": {
         "nome": "OpenRouter",
@@ -36,6 +39,7 @@ RESERVAS = {
 }
 ORDEM = ("gemini", "groq", "openrouter")
 _provedor_que_funcionou = None
+_modelos_descobertos = {}  # guardados durante a execução para não perguntar de novo
 
 
 def _chave(nome_variavel):
@@ -63,10 +67,22 @@ def nomes_configurados():
     return ", ".join("Gemini" if n == "gemini" else RESERVAS[n]["nome"] for n in configurados())
 
 
-def _modelos_da_reserva(nome):
+def _modelos_da_reserva(nome, abrir=urllib.request.urlopen):
+    """Modelo fixado no .env; senão a lista padrão; senão os descobertos no provedor."""
     info = RESERVAS[nome]
     escolhido = os.environ.get(info["variavel_modelo"], "").strip()
-    return (escolhido,) if escolhido else info["modelos"]
+    if escolhido:
+        return (escolhido,)
+    if info["modelos"]:
+        return info["modelos"]
+    if info.get("descobrir"):
+        if nome not in _modelos_descobertos:
+            ids = openai_compat.listar_modelos(info["url"], _chave(info["chave"]), abrir=abrir)
+            _modelos_descobertos[nome] = tuple(openai_compat.escolher_modelos_de_conversa(ids))
+        if not _modelos_descobertos[nome]:
+            raise ErroIA("nenhum modelo de conversa disponível agora.")
+        return _modelos_descobertos[nome]
+    return ()
 
 
 def _tentar_reserva(nome, prompt, abrir):
@@ -74,7 +90,7 @@ def _tentar_reserva(nome, prompt, abrir):
     info = RESERVAS[nome]
     chave = _chave(info["chave"])
     falhas = []
-    for modelo in _modelos_da_reserva(nome):
+    for modelo in _modelos_da_reserva(nome, abrir):
         try:
             objeto = openai_compat.perguntar(info["url"], chave, modelo, prompt, abrir=abrir)
             return objeto, f"{info['nome']} / {modelo}"
@@ -122,7 +138,12 @@ def testar_todos(abrir=urllib.request.urlopen):
             resultados += [(f"Gemini / {m}", r) for m, r in gemini.testar_modelos(abrir=abrir)]
             continue
         info = RESERVAS[nome]
-        for modelo in _modelos_da_reserva(nome):
+        try:
+            modelos = _modelos_da_reserva(nome, abrir)
+        except ErroIA as erro:
+            resultados.append((f"{info['nome']} / (lista de modelos)", str(erro)))
+            continue
+        for modelo in modelos:
             try:
                 openai_compat.perguntar(info["url"], _chave(info["chave"]), modelo, prompt, abrir=abrir)
                 resultados.append((f"{info['nome']} / {modelo}", "OK, funcionando"))

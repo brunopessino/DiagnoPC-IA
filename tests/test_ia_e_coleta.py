@@ -54,6 +54,7 @@ def abridor(*respostas, registro=None):
     """Devolve as respostas em ordem; uma exceção na lista é levantada."""
     gemini._modelo_que_funcionou = None  # cada teste começa sem modelo lembrado
     provedores._provedor_que_funcionou = None
+    provedores._modelos_descobertos.clear()
     fila = list(respostas)
 
     def abrir(pedido, timeout=None):
@@ -364,6 +365,13 @@ def resposta_openai(objeto):
     return json.dumps({"choices": [{"message": {"content": texto}}]}).encode("utf-8")
 
 
+def lista_modelos(*ids):
+    return json.dumps({"data": [{"id": i, "active": True} for i in ids]}).encode("utf-8")
+
+
+LISTA_GROQ = lista_modelos("whisper-large-v3", "openai/gpt-oss-120b", "llama-guard-4-12b")
+
+
 class Reservas:
     """Liga as chaves falsas das IAs reserva só durante o teste."""
     def __init__(self, groq=True, openrouter=True):
@@ -396,8 +404,8 @@ def test_gemini_lotado_passa_para_o_groq():
     registro = []
     with Reservas():
         objeto, rotulo = provedores.perguntar_json(
-            "oi", abrir=abridor(*erros_gemini, resposta_openai({"ok": "groq"}), registro=registro))
-    assert objeto == {"ok": "groq"} and rotulo.startswith("Groq")
+            "oi", abrir=abridor(*erros_gemini, LISTA_GROQ, resposta_openai({"ok": "groq"}), registro=registro))
+    assert objeto == {"ok": "groq"} and rotulo == "Groq / openai/gpt-oss-120b"
     pedido_groq = registro[-1]
     assert pedido_groq.full_url == "https://api.groq.com/openai/v1/chat/completions"
     assert pedido_groq.get_header("Authorization") == "Bearer groq-teste"
@@ -406,23 +414,21 @@ def test_gemini_lotado_passa_para_o_groq():
 
 def test_groq_no_limite_passa_para_o_openrouter():
     erros_gemini = [erro_http(503) for _ in gemini.MODELOS_PADRAO]
-    erros_groq = [erro_http(429) for _ in provedores.RESERVAS["groq"]["modelos"]]
     with Reservas():
         objeto, rotulo = provedores.perguntar_json(
-            "oi", abrir=abridor(*erros_gemini, *erros_groq, resposta_openai({"ok": "or"})))
+            "oi", abrir=abridor(*erros_gemini, LISTA_GROQ, erro_http(429), resposta_openai({"ok": "or"})))
     assert objeto == {"ok": "or"} and rotulo.startswith("OpenRouter")
 
 
 def test_chave_do_gemini_recusada_tambem_passa_para_a_reserva():
     with Reservas():
         objeto, rotulo = provedores.perguntar_json(
-            "oi", abrir=abridor(erro_http(400, "API key not valid"), resposta_openai({"ok": 1})))
+            "oi", abrir=abridor(erro_http(400, "API key not valid"), LISTA_GROQ, resposta_openai({"ok": 1})))
     assert rotulo.startswith("Groq")
 
 
 def test_todas_falham_mostra_cada_ia():
-    erros = [erro_http(503) for _ in gemini.MODELOS_PADRAO] + \
-        [erro_http(429) for _ in provedores.RESERVAS["groq"]["modelos"]] + \
+    erros = [erro_http(503) for _ in gemini.MODELOS_PADRAO] + [LISTA_GROQ, erro_http(429)] + \
         [erro_http(401) for _ in provedores.RESERVAS["openrouter"]["modelos"]]
     with Reservas():
         try:
@@ -435,7 +441,7 @@ def test_todas_falham_mostra_cada_ia():
 
 def test_lembra_o_provedor_que_funcionou():
     with Reservas():
-        provedores.perguntar_json("oi", abrir=abridor(erro_http(400, "API key not valid"),
+        provedores.perguntar_json("oi", abrir=abridor(erro_http(400, "API key not valid"), LISTA_GROQ,
                                                      resposta_openai({"a": 1})))
         registro = []
         fila = [resposta_openai({"b": 2})]
@@ -445,6 +451,35 @@ def test_lembra_o_provedor_que_funcionou():
             return RespostaFalsa(fila.pop(0))
         _, rotulo = provedores.perguntar_json("oi", abrir=abrir2)
     assert rotulo.startswith("Groq") and len(registro) == 1
+
+
+def test_escolhe_so_modelos_de_conversa_e_maiores_primeiro():
+    ids = ["whisper-large-v3", "llama-3.1-8b-instant", "openai/gpt-oss-120b",
+           "meta-llama/llama-guard-4-12b", "playai-tts", "groq/compound", "qwen/qwen3-32b"]
+    escolhidos = openai_compat.escolher_modelos_de_conversa(ids)
+    assert escolhidos == ["openai/gpt-oss-120b", "qwen/qwen3-32b", "llama-3.1-8b-instant"]
+
+
+def test_falha_ao_listar_modelos_do_groq_passa_para_o_openrouter():
+    erros_gemini = [erro_http(503) for _ in gemini.MODELOS_PADRAO]
+    with Reservas():
+        _, rotulo = provedores.perguntar_json(
+            "oi", abrir=abridor(*erros_gemini, erro_http(500), resposta_openai({"ok": 1})))
+    assert rotulo.startswith("OpenRouter")
+
+
+def test_modelo_fixado_no_env_nao_consulta_a_lista():
+    registro = []
+    os.environ["GROQ_MODEL"] = "modelo-fixo"
+    try:
+        with Reservas(openrouter=False):
+            _, rotulo = provedores.perguntar_json(
+                "oi", abrir=abridor(erro_http(400, "API key not valid"), resposta_openai({"ok": 1}),
+                                    registro=registro))
+    finally:
+        os.environ.pop("GROQ_MODEL", None)
+    assert rotulo == "Groq / modelo-fixo"
+    assert not any(p.full_url.endswith("/models") for p in registro)
 
 
 def test_resposta_openai_sem_conteudo_vira_erro():
