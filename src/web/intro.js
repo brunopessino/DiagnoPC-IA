@@ -8,8 +8,12 @@
      - cada cena lê a sua faixa do progresso e posiciona os elementos;
      - o Canvas desenha energia, trilhas, conexões e o pulso;
      - o processador é montado com camadas em CSS 3D.
-   Cenas: 1 despertar · 2 energia · 3 processador · 4 componentes ·
-          5 inteligência · 6 identidade · 7 entrada no painel.
+   Cenas: 1 despertar · 2 energia · 3 processador · 4 peças em 3D
+          (vitrine, uma de cada vez, com os números deste computador)
+          · 5 inteligência · 6 identidade · 7 entrada no painel.
+   A vitrine da cena 4 é um trecho extra de rolagem: enquanto ela
+   passa, o "progresso da história" fica parado em P0 e quem anda é
+   a câmera entre as peças (ver a função mapa).
    ========================================================= */
 (() => {
   "use strict";
@@ -21,11 +25,15 @@
   const CHAVE_VISTA = "diagnopc-intro-vista";
   const movimentoReduzido = window.matchMedia("(prefers-reduced-motion: reduce)");
 
+  const BASE_VH = 1000;       // rolagem da história sem a vitrine (trilha de 1100vh)
+  const P0 = 0.506;           // ponto da história em que a vitrine acontece
+  const VH_POR_PECA = 78;     // quanto rolar para cada peça da vitrine
+
   const CENAS = [
     { nome: "Despertar", inicio: 0.00 },
     { nome: "Energia", inicio: 0.10 },
     { nome: "Processador", inicio: 0.26 },
-    { nome: "Componentes", inicio: 0.52 },
+    { nome: "Peças", inicio: P0 },
     { nome: "Inteligência", inicio: 0.66 },
     { nome: "Identidade", inicio: 0.79 },
     { nome: "Painel", inicio: 0.88 },
@@ -69,7 +77,13 @@
   const leitura = $("leitura-cpu");
   const tempCpu = $("temp-cpu");
   const freqCpu = $("freq-cpu");
-  const componentes = Array.from(document.querySelectorAll("#componentes .componente"));
+  const trilha = intro.querySelector(".intro-trilha");
+  const Vitrine = window.DiagnoPCPecas ? window.DiagnoPCPecas.montar($("vitrine")) : null;
+  const fichaEl = $("ficha-peca");
+  const fichaCampos = ["titulo", "selo", "nome", "numero", "unidade", "detalhes"]
+    .reduce((acc, k) => { acc[k] = $(`ficha-${k}`); return acc; }, {});
+  const origemVitrine = $("vitrine-origem");
+  const subLeitura = leituraSub();
   const pilares = Array.from(document.querySelectorAll("#pilares .pilar"));
   const logo = $("intro-logo");
   const slogan = $("slogan");
@@ -88,6 +102,32 @@
   let quadro = null, ultimoTempo = 0, tempo = 0;
   let ultimoTexto = "";
   let concluindo = false;
+  let visiveis = ["cpu"];     // peças da vitrine, na ordem (o processador é a primeira)
+  let fichas = {};
+  let dadosAoVivo = null;     // resposta de /api/ao-vivo (null = ainda não chegou / sem servidor)
+  let tentouLer = false;
+  let fichaMostrada = "";
+  let giroChip = 0, ultimoRecua = 0;
+  let relogioLeitura = null;
+
+  function leituraSub() {
+    const el = document.querySelector("#leitura-cpu .sub");
+    return el;
+  }
+
+  /* ---------- rolagem: vh -> (história, vitrine) ---------- */
+  const vitrineVh = () => visiveis.length * VH_POR_PECA;
+  function mapa(v) {
+    const D = vitrineVh();
+    const corte = P0 * BASE_VH;
+    if (v <= corte) return { p: v / BASE_VH, vit: 0 };
+    if (v <= corte + D) return { p: P0, vit: (v - corte) / D };
+    return { p: Math.min(1, (v - D) / BASE_VH), vit: 1 };
+  }
+  const vhPorPixel = () => 100 / (intro.clientHeight || window.innerHeight || 1);
+  function ajustarTrilha() {
+    trilha.style.height = `${BASE_VH + 100 + vitrineVh()}vh`;
+  }
 
   /* ---------- gerador determinístico (mesmo desenho sempre) ---------- */
   function aleatorio(semente) {
@@ -147,17 +187,12 @@
       }
     }
 
-    // destino de cada componente (cena 4)
-    const n = componentes.length;
-    L.alvos = componentes.map((_, i) => {
-      if (estreito) {
-        const coluna = i % 2 === 0 ? -1 : 1;
-        const linha = Math.floor(i / 2) - 1;
-        return [L.cx + coluna * W * 0.26, L.cy + linha * H * 0.24];
-      }
-      const ang = (-150 + i * (300 / (n - 1))) * Math.PI / 180;
-      return [L.cx + Math.cos(ang) * Math.min(W * 0.36, 440), L.cy + Math.sin(ang) * Math.min(H * 0.33, 270)];
-    });
+    // vitrine (cena 4): distância entre as peças e tamanho da peça em destaque
+    L.S = estreito ? W * 0.9 : Math.min(W * 0.5, 640);
+    L.escFoco = limitar(Math.min(W / (estreito ? 440 : 400), H / 640), 0.62, 1.2);
+    L.yPeca = H * (estreito ? 0.44 : 0.45);
+    L.escOrbita = estreito ? 0.3 : limitar(Math.min(W, H) / 2000, 0.3, 0.42);
+    calcularOrbita();
 
     // logo: tamanho real (escala 1) para calcular a viagem até o topo do painel
     const transformAntes = logo.style.transform;
@@ -166,6 +201,78 @@
     L.logoH = logo.offsetHeight;
     logo.style.transform = transformAntes;
     L.logoEscala = limitar((W * 0.52) / L.logoW, 1.6, 3.2);
+  }
+
+  /* posição de cada peça em volta do processador (depois da vitrine) */
+  function calcularOrbita() {
+    const lista = visiveis.slice(1);
+    const n = lista.length;
+    const { W, H } = L;
+    L.alvos = {};
+    L.yChipOrbita = L.estreito ? L.cy - H * 0.31 : L.cy;
+    lista.forEach((tipo, i) => {
+      if (L.estreito) {
+        const coluna = i % 2 === 0 ? -1 : 1;
+        // no celular o processador sobe para o topo e as peças ficam em duas colunas embaixo dele
+        const sozinha = n % 2 === 1 && i === n - 1;          // a última, se sobrar, fica no meio
+        L.alvos[tipo] = [L.cx + (sozinha ? 0 : coluna * W * 0.27), L.cy - H * 0.13 + Math.floor(i / 2) * H * 0.15];
+        return;
+      }
+      // arco por cima do processador (de 165° a 375°): a parte de baixo fica livre para o texto
+      const ang = (165 + i * (210 / Math.max(1, n - 1))) * Math.PI / 180;
+      L.alvos[tipo] = [L.cx + Math.cos(ang) * Math.min(W * 0.37, 470), L.cy + Math.sin(ang) * Math.min(H * 0.34, 280)];
+    });
+  }
+
+  /* ---------- números do computador (leitura ao vivo) ---------- */
+  function aplicarDados(dados) {
+    if (!Vitrine) return;
+    const resultado = Vitrine.aplicar(dados);
+    fichas = resultado.fichas;
+    fichaMostrada = "";
+    // a lista de peças só muda antes de a pessoa chegar na vitrine (para a rolagem não pular)
+    const v = atual;
+    if (v <= P0 * BASE_VH || intro.hidden) {
+      visiveis = resultado.visiveis;
+      ajustarTrilha();
+      if (L.W) calcularOrbita();
+    }
+    if (dados) {
+      origemVitrine.textContent = dados.temperaturas_ao_vivo
+        ? "Números ao vivo deste computador."
+        : "Memória, disco e Windows ao vivo. Temperaturas de exemplo: abra o DiagnoPC como administrador para ver as suas.";
+    } else if (tentouLer) {
+      origemVitrine.textContent = "Não foi possível ler este computador agora: os números são de exemplo.";
+    }
+    if (subLeitura) {
+      const real = fichas.cpu && fichas.cpu.real;
+      subLeitura.textContent = `sensor · processador · ${real ? "ao vivo" : "exemplo"}`;
+    }
+  }
+
+  async function lerAoVivo() {
+    const controle = new AbortController();
+    const limite = setTimeout(() => controle.abort(), 12000);
+    try {
+      const resposta = await fetch("/api/ao-vivo", {
+        method: "POST", signal: controle.signal,
+        headers: { "Content-Type": "application/json", "X-DiagnoPC": "1" }, body: "{}",
+      });
+      if (!resposta.ok) throw new Error(String(resposta.status));
+      dadosAoVivo = await resposta.json();
+    } catch (erro) {
+      if (!dadosAoVivo) dadosAoVivo = null;
+    } finally {
+      clearTimeout(limite);
+      tentouLer = true;
+    }
+    aplicarDados(dadosAoVivo);
+  }
+
+  function lerSempre() {
+    clearInterval(relogioLeitura);
+    lerAoVivo();
+    relogioLeitura = setInterval(() => { if (!intro.hidden) lerAoVivo(); }, 3000);
   }
 
   /* ponto a uma fração do caminho de uma trilha */
@@ -278,21 +385,23 @@
 
     // ligações do processador com os componentes (cena 4)
     const ligacoes = faixa(p, 0.53, 0.58) * (1 - faixa(p, 0.64, 0.68));
+    const orbitaLista = visiveis.slice(1);
     if (ligacoes > 0.01) {
-      componentes.forEach((_, i) => {
+      orbitaLista.forEach((tipo, i) => {
         const k = saidaCubica(faixa(p, 0.53 + i * 0.012, 0.58 + i * 0.012));
-        if (k <= 0) return;
-        const [ax, ay] = L.alvos[i];
+        if (k <= 0 || !L.alvos[tipo]) return;
+        const [ax, ay] = L.alvos[tipo];
+        const cyc = L.yChipOrbita;                   // onde o processador fica na órbita
         const x = misturar(cx, ax, k);
-        const y = misturar(cy, ay, k);
+        const y = misturar(cyc, ay, k);
         ctx.strokeStyle = `rgba(55, 226, 180, ${0.35 * ligacoes})`;
         ctx.setLineDash([4, 6]);
         ctx.lineDashOffset = -tempo * 30;
-        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx, cyc); ctx.lineTo(x, y); ctx.stroke();
         ctx.setLineDash([]);
-        const pos = (tempo * 0.6 + i / componentes.length) % 1;
+        const pos = (tempo * 0.6 + i / orbitaLista.length) % 1;
         ctx.fillStyle = `rgba(200, 255, 238, ${0.9 * ligacoes})`;
-        ctx.beginPath(); ctx.arc(misturar(x, cx, pos), misturar(y, cy, pos), 2.4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(misturar(x, cx, pos), misturar(y, cyc, pos), 2.4, 0, Math.PI * 2); ctx.fill();
       });
     }
 
@@ -378,8 +487,20 @@
     el.style.visibility = opacidade < 0.002 ? "hidden" : "visible";
   }
 
-  function cenas(p) {
+  function cenas(p, vit, bruto) {
     const { W, H, cx, cy, tam } = L;
+
+    // vitrine: qual peça está em foco (f anda de 0 até n-1, parando em cada peça)
+    const nV = visiveis.length;
+    let f = 0;
+    if (vit > 0) {
+      const g = vit * nV;
+      const i0 = Math.min(Math.floor(g), nV - 1);
+      f = i0 + (i0 < nV - 1 ? entradaSaida(faixa(g - i0, 0.6, 1)) : 0);
+    }
+    const naVitrine = faixa(vit, 0, 0.04);
+    const orbita = entradaSaida(faixa(p, P0 + 0.004, 0.57));   // fila da vitrine -> órbita do processador
+    const parte = entradaSaida(faixa(p, 0.645, 0.675));
 
     // legendas
     const faixasLegenda = { 1: [-0.05, 0.095], 2: [0.12, 0.25], "3a": [0.28, 0.40], "3b": [0.40, 0.505],
@@ -413,17 +534,24 @@
     let rx = misturar(0, 58, gira);
     let rz = misturar(0, -35, gira) + misturar(0, 10, faixa(p, 0.355, 0.52));
     rx = misturar(rx, 52, recua);
-    rz += tempo * 6 * recua;                                // gira devagar na cena dos componentes
+    rz += giroChip;                                         // gira devagar na cena das peças
+    ultimoRecua = recua;
     const ry = mouseX * 8 * (1 - recua);
     let escala = misturar(0.62, 1.0, gira) * misturar(1, 1.08, aberto);
     escala = misturar(escala, L.estreito ? 0.36 : 0.5, recua) * misturar(1, 0.6, sai);
     const desloca = misturar(0, -H * 0.02, gira) * (1 - recua);
     // Opacidade no chip achataria o 3D das camadas; por isso ele entra e sai pela escala,
     // e a transparência fica nas camadas.
-    const presenca = chega * (1 - sai);
+    // na vitrine o processador é a primeira peça: a câmera passa por ele e segue para as outras
+    const rel0 = -f;
+    const dxChip = misturar(rel0 * L.S, 0, orbita) * (vit > 0 ? 1 : 0);
+    const dyChip = (L.yPeca - cy) * naVitrine * (1 - orbita) + (L.yChipOrbita - cy) * orbita;
+    const escalaFila = 1 - 0.42 * Math.min(Math.abs(rel0), 1.2) / 1.2;
+    const escalaChipVitrine = misturar(1, misturar(escalaFila, 1, orbita), naVitrine);
+    const presenca = chega * (1 - sai) * misturar(misturar(1, 0.45, Math.min(1, Math.abs(rel0))), 1, orbita);
     chip.style.visibility = presenca < 0.002 ? "hidden" : "visible";
     chip.style.transform =
-      `translate3d(0, ${desloca}px, 0) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${escala * misturar(0.85, 1, presenca)})`;
+      `translate3d(${dxChip}px, ${desloca + dyChip}px, 0) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${escala * escalaChipVitrine * misturar(0.85, 1, chega * (1 - sai))})`;
     [camadas.ihs, camadas.die, camadas.sub, camadas.borda].forEach((c) => { c.style.opacity = presenca.toFixed(3); });
 
     const zIhs = misturar(16, tam * 0.62, aberto);
@@ -454,9 +582,13 @@
 
     // leitura do sensor: a temperatura sobe com a carga
     const carga = faixa(p, 0.38, 0.47);
-    const textoTemp = String(Math.round(misturar(32, 63, carga)));
+    const cpuDados = (fichas.cpu && fichas.cpu.real && dadosAoVivo && dadosAoVivo.cpu) || {};
+    const tempFinal = typeof cpuDados.temp_c === "number" ? cpuDados.temp_c : 63;
+    const ghzFinal = typeof cpuDados.ghz === "number" ? cpuDados.ghz : 4.2;
+    const cargaFinal = typeof cpuDados.carga === "number" ? cpuDados.carga : 96;
+    const textoTemp = String(Math.round(misturar(Math.min(32, tempFinal - 12), tempFinal, carga)));
     if (textoTemp !== tempCpu.textContent) tempCpu.textContent = textoTemp;
-    const textoFreq = `${misturar(0.8, 4.2, carga).toFixed(1).replace(".", ",")} GHz · ${Math.round(misturar(3, 96, carga))}% de carga`;
+    const textoFreq = `${misturar(0.8, ghzFinal, carga).toFixed(1).replace(".", ",")} GHz · ${Math.round(misturar(3, cargaFinal, carga))}% de carga`;
     if (textoFreq !== ultimoTexto) { freqCpu.textContent = textoFreq; ultimoTexto = textoFreq; }
     const oLeitura = suave(aparecer(p, 0.37, 0.505));
     estilo(leitura, oLeitura, `translateY(${(1 - oLeitura) * -16}px)`);
@@ -470,18 +602,68 @@
       estilo(r, o, `translate(${x + (1 - o) * 20}px, ${y}px)`);
     });
 
-    // ===== cena 4: componentes e sensores =====
-    componentes.forEach((c, i) => {
-      const entra = saidaCubica(faixa(p, 0.535 + i * 0.012, 0.585 + i * 0.012));
-      const parte = entradaSaida(faixa(p, 0.645, 0.675));
-      const [ax, ay] = L.alvos[i];
-      const x = misturar(cx, ax, entra) + (ax - cx) * 0.6 * parte;
-      const y = misturar(cy, ay, entra) + (ay - cy) * 0.6 * parte;
-      const z = misturar(-700, 0, entra);
-      const flutua = Math.sin(tempo * 1.3 + i) * 5 * entra;
-      estilo(c, entra * (1 - parte),
-        `translate(-50%, -50%) translate3d(${x - cx}px, ${y - cy + flutua}px, ${z}px) rotateY(${(1 - entra) * (ax < cx ? 40 : -40)}deg)`);
-    });
+    // ===== cena 4: as peças em 3D (vitrine e depois órbita) =====
+    if (Vitrine) {
+      visiveis.forEach((tipo, i) => {
+        if (tipo === "cpu") return;
+        const peca = Vitrine.pecas[tipo];
+        const rel = i - f;
+        const dist = Math.abs(rel);
+        // na fila da vitrine
+        const xFila = cx + rel * L.S;
+        const yFila = L.yPeca;
+        const sFila = L.escFoco * (1 - 0.42 * Math.min(dist, 1.2) / 1.2);
+        const oFila = naVitrine * (1 - 0.55 * Math.min(dist, 1)) * (1 - faixa(dist, 1.3, 1.9));
+        // na órbita em volta do processador
+        const [ax, ay] = L.alvos[tipo] || [cx, cy];
+        const x = misturar(xFila, ax, orbita) + (ax - cx) * 0.6 * parte;
+        const y = misturar(yFila, ay, orbita) + (ay - cy) * 0.6 * parte;
+        const esc = misturar(sFila, L.escOrbita, orbita) * misturar(1, 0.8, parte);
+        const o = misturar(oFila, 1, orbita) * (1 - parte);
+        estilo(peca.el, o, `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${esc.toFixed(4)})`);
+        if (o < 0.002) return;
+        peca.el.style.zIndex = String(100 - Math.round(dist * 10));
+        peca.el.style.filter = orbita < 0.5 && dist > 0.15 ? `blur(${(Math.min(dist, 1) * 1.6).toFixed(2)}px)` : "";
+        const balanco = Math.sin(tempo * 0.55 + i * 1.3);
+        const ry = misturar(-limitar(rel, -1.3, 1.3) * 34 + balanco * 16 + mouseX * 14, balanco * 22, orbita);
+        const rx = misturar(-14 + Math.sin(tempo * 0.4 + i) * 3, -20, orbita);
+        peca.corpo.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+        // etiqueta curta só na órbita, sem encolher junto com a peça
+        const oEtiqueta = faixa(orbita, 0.75, 1) * (1 - faixa(p, 0.64, 0.655));
+        peca.etiqueta.style.opacity = oEtiqueta.toFixed(3);
+        peca.etiqueta.style.transform = `translate(-50%, ${(130).toFixed(0)}px) scale(${(1 / esc).toFixed(3)})`;
+        peca.etiqueta.style.transformOrigin = "50% 0";
+      });
+    }
+
+    // ficha com os números da peça em foco
+    const idx = Math.round(f);
+    const tipoFoco = visiveis[idx];
+    const oFicha = faixa(vit, 0.004, 0.035) * (1 - faixa(vit, 0.985, 1)) * (1 - Math.min(1, Math.abs(f - idx) * 3));
+    if (tipoFoco && fichas[tipoFoco]) {
+      const ficha = fichas[tipoFoco];
+      const chave = `${tipoFoco}|${ficha.numero}|${ficha.detalhes.join()}|${ficha.real}|${ficha.nome}`;
+      if (chave !== fichaMostrada) {
+        fichaMostrada = chave;
+        fichaCampos.titulo.textContent = ficha.titulo;
+        fichaCampos.selo.textContent = ficha.real ? "ao vivo" : "exemplo";
+        fichaCampos.selo.classList.toggle("exemplo", !ficha.real);
+        fichaCampos.nome.textContent = ficha.nome;
+        fichaCampos.numero.textContent = ficha.numero;
+        fichaCampos.unidade.textContent = ficha.unidade;
+        fichaCampos.detalhes.textContent = ficha.detalhes.join(" · ");
+        fichaEl.dataset.estado = ficha.estado;
+      }
+    }
+    const topoFicha = L.yPeca + (L.estreito ? 112 : 128) * L.escFoco;
+    estilo(fichaEl, oFicha, `translate(-50%, ${(topoFicha + (1 - oFicha) * 14).toFixed(1)}px)`);
+    const legVitrine = legendas["4v"];
+    if (legVitrine) {
+      const o = suave(Math.min(faixa(vit, 0.002, 0.04), 1 - faixa(vit, 0.96, 0.998)));
+      legVitrine.style.opacity = o.toFixed(3);
+      legVitrine.style.visibility = o < 0.002 ? "hidden" : "visible";
+      legVitrine.style.setProperty("--ly", `${(1 - o) * 26}px`);
+    }
 
     // ===== cena 5: a inteligência =====
     pilares.forEach((pl, i) => {
@@ -533,20 +715,19 @@
 
     // interface da apresentação
     const fimUi = 1 - faixa(p, 0.88, 0.91);
-    barra.style.transform = `scaleX(${p.toFixed(4)})`;
+    barra.style.transform = `scaleX(${bruto.toFixed(4)})`;
     barra.style.opacity = (0.8 * fimUi).toFixed(3);
     trilho.style.opacity = fimUi.toFixed(3);
     pular.style.opacity = fimUi.toFixed(3);
     pular.style.visibility = fimUi < 0.01 ? "hidden" : "visible";
     dica.style.opacity = (1 - faixa(p, 0.01, 0.04)).toFixed(3);
-    const atualCena = CENAS.reduce((acc, c, i) => (p + 0.001 >= c.inicio ? i : acc), 0);
+    const atualCena = vit > 0 && vit < 1 ? 3 : CENAS.reduce((acc, c, i) => (p + 0.001 >= c.inicio ? i : acc), 0);
     Array.from(trilho.children).forEach((b, i) => b.classList.toggle("ativo", i === atualCena));
   }
 
   /* ---------- laço de animação ---------- */
   function progressoDaRolagem() {
-    const maximo = intro.scrollHeight - intro.clientHeight;
-    return maximo > 0 ? limitar(intro.scrollTop / maximo) : 0;
+    return intro.scrollTop * vhPorPixel();      // em vh, para a vitrine poder ter tamanho próprio
   }
 
   function passo(instante) {
@@ -555,11 +736,14 @@
     tempo += dt;
     alvo = progressoDaRolagem();
     atual += (alvo - atual) * Math.min(1, dt * 7.5);     // câmera suave
-    if (Math.abs(alvo - atual) < 0.0002) atual = alvo;
+    if (Math.abs(alvo - atual) < 0.2) atual = alvo;
     mouseX += (mouseAlvoX - mouseX) * Math.min(1, dt * 4);
-    desenhar(atual);
-    cenas(atual);
-    if (atual >= 0.996 && alvo >= 0.996) {
+    giroChip += dt * 6 * ultimoRecua;
+    const { p, vit } = mapa(atual);
+    const total = BASE_VH + vitrineVh();
+    desenhar(p);
+    cenas(p, vit, limitar(atual / total));
+    if (p >= 0.996 && mapa(alvo).p >= 0.996) {
       concluir(false);
       return;
     }
@@ -577,8 +761,8 @@
       rotulo.textContent = c.nome;
       b.appendChild(rotulo);
       b.addEventListener("click", () => {
-        const maximo = intro.scrollHeight - intro.clientHeight;
-        intro.scrollTo({ top: (c.inicio + 0.012) * maximo, behavior: "smooth" });
+        const v = c.inicio === P0 ? P0 * BASE_VH + vitrineVh() * 0.4 / visiveis.length : (c.inicio + 0.012) * BASE_VH + (c.inicio > P0 ? vitrineVh() : 0);
+        intro.scrollTo({ top: v / vhPorPixel(), behavior: "smooth" });
       });
       trilho.appendChild(b);
     });
@@ -590,7 +774,9 @@
     intro.classList.remove("saindo");
     document.documentElement.classList.add("intro-aberta");
     montarTrilho();
+    ajustarTrilha();
     medir();
+    lerSempre();
     intro.scrollTop = 0;
     alvo = atual = 0;
     ultimoTempo = 0;
@@ -604,6 +790,7 @@
     concluindo = true;
     try { localStorage.setItem(CHAVE_VISTA, "1"); } catch (erro) { /* armazenamento indisponível */ }
     cancelAnimationFrame(quadro);
+    clearInterval(relogioLeitura);
     intro.classList.add("saindo");
     painel.forEach((el) => { el.style.opacity = ""; el.style.transform = ""; el.style.filter = ""; });
     if (topoDireita) topoDireita.style.opacity = "";
@@ -623,6 +810,8 @@
   window.addEventListener("resize", () => { if (!intro.hidden) medir(); });
   const botaoRever = $("btn-apresentacao");
   if (botaoRever) botaoRever.addEventListener("click", abrir);
+
+  aplicarDados(null);   // começa com os valores de exemplo; os reais chegam pela leitura ao vivo
 
   let vista = false;
   try { vista = localStorage.getItem(CHAVE_VISTA) === "1"; } catch (erro) { vista = false; }

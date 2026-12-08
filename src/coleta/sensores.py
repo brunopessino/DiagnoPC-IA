@@ -21,6 +21,7 @@ verifica e mostra onde baixar.
 """
 
 import os
+import threading
 
 import json
 import re
@@ -134,6 +135,9 @@ ICONE_POR_TIPO = {
 
 _computador = None  # a biblioteca é aberta uma vez por execução
 ultimo_erro_integrado = ""
+# A biblioteca não pode ser lida por duas partes do programa ao mesmo tempo
+# (a medição completa e a leitura ao vivo da apresentação).
+trava_biblioteca = threading.RLock()
 
 
 def biblioteca_instalada(pasta=PASTA_LHM):
@@ -181,6 +185,26 @@ def _carregar_biblioteca(pasta):
 
 
 def ler_pecas_integrado(pasta=PASTA_LHM, leituras=3, intervalo=0.7):
+    """Igual a _ler_pecas_integrado, com a trava da biblioteca."""
+    with trava_biblioteca:
+        return _ler_pecas_integrado(pasta, leituras, intervalo)
+
+
+def _abrir_biblioteca(pasta):
+    """Abre a biblioteca uma vez e devolve o objeto Computer já ligado."""
+    global _computador
+    if _computador is None:
+        Computer = _carregar_biblioteca(pasta)
+        computador = Computer()
+        computador.IsCpuEnabled = True
+        computador.IsGpuEnabled = True
+        computador.IsStorageEnabled = True
+        computador.Open()
+        _computador = computador
+    return _computador
+
+
+def _ler_pecas_integrado(pasta=PASTA_LHM, leituras=3, intervalo=0.7):
     """
     Lê os sensores direto pela biblioteca. Faz algumas leituras seguidas e guarda
     a máxima de cada sensor. Devolve a lista de peças ou None (motivo em ultimo_erro_integrado).
@@ -194,14 +218,7 @@ def ler_pecas_integrado(pasta=PASTA_LHM, leituras=3, intervalo=0.7):
         ultimo_erro_integrado = "biblioteca não instalada (rode: python src/app.py --instalar-sensores)"
         return None
     try:
-        if _computador is None:
-            Computer = _carregar_biblioteca(pasta)
-            computador = Computer()
-            computador.IsCpuEnabled = True
-            computador.IsGpuEnabled = True
-            computador.IsStorageEnabled = True
-            computador.Open()
-            _computador = computador
+        _abrir_biblioteca(pasta)
         maximas = {}
         for rodada in range(leituras):
             for peca in _computador.Hardware:
@@ -232,6 +249,90 @@ def ler_pecas_integrado(pasta=PASTA_LHM, leituras=3, intervalo=0.7):
         return None
     ultimo_erro_integrado = ""
     return [(tipo, nome, sensores) for (tipo, nome), sensores in pecas.items()]
+
+
+# ---------------------------------------------------------------------------
+# Leitura AO VIVO (usada pela apresentação de abertura da interface)
+# ---------------------------------------------------------------------------
+def _numero(valor):
+    return float(valor) if isinstance(valor, (int, float)) else None
+
+
+def resumir_ao_vivo(pecas):
+    """
+    pecas = [(tipo_da_peca, nome_da_peca, [(tipo_do_sensor, nome_do_sensor, valor), ...]), ...]
+    (o mesmo formato que a biblioteca entrega). Devolve só o que a apresentação mostra:
+    {"cpu": {...}, "gpu": {...}, "discos": [...], "ventoinhas": [...]}.
+    """
+    def achar(sensores, tipo, nomes=(), excluir=()):
+        candidatos = [(n.lower(), v) for t, n, v in sensores if t == tipo and _numero(v) is not None]
+        candidatos = [(n, v) for n, v in candidatos if not any(e in n for e in excluir)]
+        for preferido in nomes:
+            for n, v in candidatos:
+                if n == preferido:
+                    return float(v)
+        return None
+
+    def maximo(sensores, tipo, comeca=""):
+        valores = [float(v) for t, n, v in sensores
+                   if t == tipo and _numero(v) is not None and n.lower().startswith(comeca)]
+        return max(valores) if valores else None
+
+    resumo = {"cpu": None, "gpu": None, "discos": [], "ventoinhas": []}
+    for tipo, nome, sensores in pecas:
+        if tipo == "Cpu" and resumo["cpu"] is None:
+            temp = achar(sensores, "Temperature", PREFERIDOS["cpu"]) or maximo(sensores, "Temperature", "core")
+            resumo["cpu"] = {
+                "nome": nome,
+                "temp_c": temp,
+                "mhz": maximo(sensores, "Clock", "core"),
+                "carga": achar(sensores, "Load", ("cpu total",)),
+            }
+        elif tipo.startswith("Gpu"):
+            temp = achar(sensores, "Temperature", ("gpu core",))
+            if temp is None:
+                temp = maximo(sensores, "Temperature", "gpu")
+            if resumo["gpu"] is not None and (temp is None or tipo == "GpuIntel"):
+                continue  # com duas placas, fica a dedicada
+            rpm = maximo(sensores, "Fan")
+            resumo["gpu"] = {"nome": nome, "temp_c": temp, "carga": achar(sensores, "Load", ("gpu core",)),
+                             "rpm": rpm, "integrada": tipo == "GpuIntel"}
+            if rpm:
+                resumo["ventoinhas"].append({"origem": "placa de vídeo", "rpm": rpm})
+        elif tipo == "Storage":
+            resumo["discos"].append({"nome": nome, "temp_c": maximo(sensores, "Temperature")})
+        elif tipo in ("Motherboard", "SuperIO"):
+            for t, n, v in sensores:
+                if t == "Fan" and _numero(v) and float(v) > 0:
+                    resumo["ventoinhas"].append({"origem": "gabinete", "rpm": float(v)})
+    # a ventoinha que mais gira primeiro (é a que mais aparece no barulho)
+    resumo["ventoinhas"].sort(key=lambda f: -f["rpm"])
+    return resumo
+
+
+def ler_sensores_ao_vivo(pasta=PASTA_LHM):
+    """Uma leitura rápida de todos os sensores (temperatura, carga, frequência, ventoinhas)."""
+    if os.name != "nt" or not biblioteca_instalada(pasta):
+        return None
+    with trava_biblioteca:
+        try:
+            computador = _abrir_biblioteca(pasta)
+            try:
+                computador.IsMotherboardEnabled = True   # ventoinhas do gabinete
+            except Exception:
+                pass
+            pecas = []
+            for peca in computador.Hardware:
+                peca.Update()
+                sensores = [(str(s.SensorType), str(s.Name), s.Value) for s in peca.Sensors]
+                for sub in peca.SubHardware:
+                    sub.Update()
+                    sensores += [(str(s.SensorType), str(s.Name), s.Value) for s in sub.Sensors]
+                pecas.append((str(peca.HardwareType), str(peca.Name),
+                              [(t, n, float(v)) for t, n, v in sensores if v is not None]))
+        except Exception:
+            return None
+    return resumir_ao_vivo(pecas)
 
 
 def ler_temperaturas(endereco=ENDERECO_PADRAO):

@@ -118,21 +118,23 @@ No Gemini, sem a variável `GEMINI_MODEL`, o programa tenta, em ordem: `gemini-3
 
 ### Apresentação de abertura
 
-Na primeira vez que a interface abre, aparece uma apresentação controlada pela rolagem do mouse (ou pelo dedo, no celular). Ela conta em 7 cenas o que o DiagnoPC faz: o PC liga, a energia corre pelas trilhas da placa, o processador aparece em 3D e se abre em camadas (tampa metálica, núcleos, substrato e pinos), os componentes medidos aparecem em volta dele, a energia passa por Medir → Entender → Decidir, a linha do monitor cardíaco vira o ícone da logo e, por fim, o fundo encolhe até virar a barra do topo, a logo pousa no lugar dela e o painel real sobe por baixo.
+Na primeira vez que a interface abre, aparece uma apresentação controlada pela rolagem do mouse (ou pelo dedo, no celular). Ela conta em 7 cenas o que o DiagnoPC faz: o PC liga, a energia corre pelas trilhas da placa, o processador aparece em 3D e se abre em camadas (tampa metálica, núcleos, substrato e pinos), as peças aparecem em 3D uma de cada vez, com os números deste computador naquele momento (placa de vídeo, memória RAM, disco, ventoinha, bateria nos notebooks, internet e Windows) e depois se juntam em volta do processador, a energia passa por Medir → Entender → Decidir, a linha do monitor cardíaco vira o ícone da logo e, por fim, o fundo encolhe até virar a barra do topo, a logo pousa no lugar dela e o painel real sobe por baixo.
 
 ![Processador aberto em camadas](docs/telas/apresentacao-processador.png)
+![Peças em 3D com os números do computador](docs/telas/apresentacao-pecas.png)
 ![Transição para o painel](docs/telas/apresentacao-transicao.png)
 
 - **Pular:** botão "Pular apresentação" no canto ou tecla `Esc`. Depois de vista ou pulada, ela não abre sozinha de novo (fica guardado no navegador); o botão **Apresentação** no topo mostra outra vez.
 - **Movimento reduzido:** se o Windows estiver com "Efeitos de animação" desligado, ela não abre sozinha.
-- **Sem bibliotecas de fora:** feita só com HTML, CSS 3D e Canvas (`src/web/intro.js` e `intro.css`). GSAP e Three.js foram avaliados e descartados: o programa precisa funcionar sem internet e a página só aceita scripts dela mesma.
+- **Números de verdade:** as peças leem o computador pela rota `/api/ao-vivo` (`src/coleta/ao_vivo.py`), atualizada a cada 3 segundos. Temperaturas, carga e ventoinhas vêm do LibreHardwareMonitor (precisa abrir como administrador); memória, disco, bateria e tempo ligado vêm do psutil. O que não der para ler aparece com um número de exemplo e o selo **exemplo**, nunca como se fosse real. A bateria só aparece se o computador tiver uma.
+- **Sem bibliotecas de fora:** feita só com HTML, CSS 3D e Canvas (`src/web/intro.js`, `intro-pecas.js` e `intro.css`). GSAP e Three.js foram avaliados e descartados: o programa precisa funcionar sem internet e a página só aceita scripts dela mesma.
 - **Não mexe no app:** a apresentação é uma camada por cima; se ela falhar, o painel funciona do mesmo jeito.
 
 ## Testes
 
 ```bash
 python tests/test_sistema.py      # 19 testes do motor de regras original
-python tests/test_ia_e_coleta.py  # 61 testes das partes novas
+python tests/test_ia_e_coleta.py  # 64 testes das partes novas
 ```
 
 Nenhum teste usa internet nem a chave real: as respostas da API e do LibreHardwareMonitor são simuladas. Eles cobrem a leitura dos sensores, a conversão de medições em fatos, a validação da IA, o filtro de segurança, a troca de modelo e de IA quando uma falha, a chave fora da URL e o fluxo completo de um disco com falha.
@@ -144,7 +146,7 @@ src/
   app.py                  programa principal (tela do terminal)
   interface_web.py        servidor da interface no navegador (só localhost)
   web/                    telas: index.html, estilo.css, app.js
-                          apresentação: intro.js, intro.css
+                          apresentação: intro.js, intro-pecas.js (peças 3D), intro.css
   diagnostico.py          junta medições, IA e regras
   fatos_automaticos.py    medições -> fatos e evidências (com os LIMITES)
   instalar_sensores.py    baixa o LibreHardwareMonitor oficial para ferramentas/
@@ -153,6 +155,7 @@ src/
     sistema.py            psutil: RAM, processador, disco, bateria, internet
     windows.py            PowerShell: SMART, eventos, inicialização, bateria
     sensores.py           temperaturas: biblioteca integrada ou servidor web do LHM
+    ao_vivo.py            leitura rápida para as peças da apresentação
   ia/
     provedores.py         fila de IAs: Gemini -> Groq -> OpenRouter
     gemini.py             cliente da API do Gemini (só biblioteca padrão)

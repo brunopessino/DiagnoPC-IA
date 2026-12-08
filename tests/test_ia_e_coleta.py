@@ -661,6 +661,41 @@ def test_interface_descarta_fatos_inventados_enviados_pela_tela():
         {"lentidao_geral": True}
 
 
+def test_ao_vivo_resume_sensores_da_biblioteca():
+    from coleta import sensores
+    pecas = [
+        ("Cpu", "AMD Ryzen 5 5600", [("Temperature", "Core (Tctl/Tdie)", 54.0), ("Clock", "Core #1", 4400.0),
+                                     ("Clock", "Core #2", 4300.0), ("Load", "CPU Total", 21.0)]),
+        ("GpuIntel", "Intel UHD", [("Temperature", "GPU Core", 40.0)]),
+        ("GpuNvidia", "NVIDIA GeForce RTX 3060", [("Temperature", "GPU Core", 60.0), ("Load", "GPU Core", 14.0),
+                                                  ("Fan", "GPU Fan 1", 1240.0)]),
+        ("Storage", "Kingston NV2", [("Temperature", "Temperature", 41.0)]),
+        ("Motherboard", "B550", [("Fan", "Fan #1", 980.0), ("Fan", "Fan #2", 0.0)]),
+    ]
+    r = sensores.resumir_ao_vivo(pecas)
+    assert r["cpu"] == {"nome": "AMD Ryzen 5 5600", "temp_c": 54.0, "mhz": 4400.0, "carga": 21.0}
+    assert r["gpu"]["nome"] == "NVIDIA GeForce RTX 3060" and r["gpu"]["temp_c"] == 60.0   # a dedicada vence a integrada
+    assert r["discos"] == [{"nome": "Kingston NV2", "temp_c": 41.0}]
+    assert [f["rpm"] for f in r["ventoinhas"]] == [1240.0, 980.0]                          # parada (0 rpm) fica de fora
+
+
+def test_ao_vivo_monta_resposta_sem_inventar_numeros():
+    from coleta import ao_vivo
+    rapidas = {"carga": 12.0, "nucleos": 8, "ghz": 3.6, "ram": {"total_gb": 16.0, "usada_gb": 8.0, "uso": 50},
+               "horas_ligado": 2.0, "disco": {"livre_gb": 100.0, "total_gb": 500.0, "livre_pct": 20.0}}
+    r = ao_vivo.montar(rapidas, None, {"saude_discos": [{"nome": "SSD", "tipo": "SSD", "saude": "Healthy"}], "internet": None})
+    assert r["cpu"]["temp_c"] is None and r["cpu"]["carga"] == 12.0 and r["cpu"]["ghz"] == 3.6
+    assert r["gpu"] is None and r["ventoinha"] is None and r["bateria"] is None and r["rede"] is None
+    assert r["disco"]["saude"] == "Healthy" and r["disco"]["livre_gb"] == 100.0
+    assert r["temperaturas_ao_vivo"] is False
+
+
+def test_rota_ao_vivo_nao_espera_a_trava_da_consulta():
+    import interface_web
+    assert "/api/ao-vivo" in interface_web.ROTAS_SEM_TRAVA
+    assert "/api/ao-vivo" not in interface_web.ROTAS
+
+
 def test_apresentacao_existe_pode_ser_pulada_e_nao_usa_scripts_de_fora():
     web = Path(__file__).resolve().parent.parent / "src" / "web"
     html = (web / "index.html").read_text(encoding="utf-8")
@@ -669,6 +704,9 @@ def test_apresentacao_existe_pode_ser_pulada_e_nao_usa_scripts_de_fora():
     assert "http://" not in html and "https://" not in html         # nada carregado da internet
     js = (web / "intro.js").read_text(encoding="utf-8")
     assert "prefers-reduced-motion" in js and "Escape" in js
+    assert html.index("intro-pecas.js") < html.index("intro.js")
+    pecas = (web / "intro-pecas.js").read_text(encoding="utf-8")
+    assert "exemplo" in pecas and '"tela"' not in pecas   # ".tela" é a classe das telas do app
 
 
 # ============================================================ executor

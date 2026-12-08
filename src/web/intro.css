@@ -155,18 +155,144 @@ html.intro-aberta, html.intro-aberta body { overflow: hidden; }
 .leitura-cpu .numero small { font-size: .45em; color: #8fb3ab; }
 .leitura-cpu .sub { font-family: var(--mono); font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; color: #8fb3ab; }
 
-/* ---------- Cena 4: componentes ---------- */
-.componente {
-  position: absolute; left: 50%; top: 50%; width: clamp(150px, 17vw, 200px);
-  padding: 14px 16px; border-radius: 14px;
-  background: rgba(10, 34, 38, .78);
-  border: 1px solid rgba(55, 226, 180, .28);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .06);
-  opacity: 0; will-change: transform, opacity; pointer-events: none;
+/* ---------- Cena 4: peças em 3D (montadas pelo intro-pecas.js) ---------- */
+#vitrine { position: absolute; inset: 0; pointer-events: none; }
+.peca {
+  position: absolute; left: 0; top: 0; width: 0; height: 0;
+  perspective: 900px; visibility: hidden; opacity: 0;
+  will-change: transform, opacity;
 }
-.componente svg { width: 26px; height: 26px; stroke: var(--sinal); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.componente strong { display: block; margin-top: 6px; font-size: .98rem; color: #f2fbf8; }
-.componente span { display: block; font-family: var(--mono); font-size: .72rem; color: #8fb3ab; letter-spacing: .04em; }
+.peca-corpo { position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
+.caixa { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-style: preserve-3d; }
+.face { position: absolute; backface-visibility: hidden; overflow: hidden; box-sizing: border-box; }
+/* luz vinda de cima à esquerda: cada lado da caixa tem um tom */
+.face.f-cima { filter: brightness(1.25); }
+.face.f-esq { filter: brightness(.8); }
+.face.f-dir { filter: brightness(.62); }
+.face.f-baixo { filter: brightness(.45); }
+.face.f-tras { filter: brightness(.7); }
+
+.etiqueta-peca {
+  position: absolute; left: 0; top: 0; transform: translate(-50%, 0); white-space: nowrap;
+  font-family: var(--mono); font-size: .76rem; letter-spacing: .06em; color: #dff7ef;
+  background: rgba(8, 26, 29, .82); border: 1px solid rgba(55, 226, 180, .35); border-radius: 999px; padding: 4px 10px;
+  opacity: 0;
+}
+.peca[data-estado="atencao"] .etiqueta-peca { border-color: #f2b33d; color: #ffe2a6; }
+.peca[data-estado="alerta"] .etiqueta-peca { border-color: #ff6b5e; color: #ffc4bd; }
+
+/* hélices (placa de vídeo e ventoinha) */
+.ventoinha { position: absolute; top: 10px; border-radius: 50%;
+  background: radial-gradient(circle, #0b1416 58%, #1f2c30 60%, #0b1416 66%); box-shadow: inset 0 0 12px #000; }
+.ventoinha .rotor { width: 100%; height: 100%; display: block; animation: girar-helice var(--giro, 1s) linear infinite; }
+.ventoinha.parada .rotor { animation: none; }
+.ventoinha .rotor path { fill: #2c3c41; stroke: #4c6268; stroke-width: .6; }
+.ventoinha .rotor .cubo { fill: #10201f; stroke: var(--sinal); stroke-width: 1.4; }
+@keyframes girar-helice { to { transform: rotate(360deg); } }
+
+/* placa de vídeo */
+.gpu-capa .face { background: linear-gradient(160deg, #2a363a, #141c1f 55%, #0d1416); border: 1px solid #3b4b50; }
+.gpu-capa .f-frente { border-radius: 6px; }
+.gpu-friso { position: absolute; left: 0; right: 0; bottom: 0; height: 5px;
+  background: rgb(calc(55 + 200 * var(--calor-peca, .3)), calc(226 - 120 * var(--calor-peca, .3)), calc(180 - 130 * var(--calor-peca, .3)));
+  box-shadow: 0 0 16px 2px rgba(55, 226, 180, .6); }
+.gpu-capa .f-cima { display: flex; align-items: center; justify-content: flex-end; padding-right: 14px; }
+.visor { background: #050b0c; border: 1px solid #2a3a3e; border-radius: 3px; padding: 2px 8px; height: 24px; display: flex; align-items: center; }
+.visor-texto { font-family: var(--mono); font-size: 15px; color: var(--sinal); text-shadow: 0 0 8px rgba(55, 226, 180, .9); }
+.gpu-pcb .face { background: #0d2a22; }
+.gpu-pcb .f-tras { background: linear-gradient(135deg, #39464a, #1a2225); border: 1px solid #4a5a5e; }
+.dentes-ouro { position: absolute; left: 70px; width: 150px; bottom: 0; height: 12px;
+  background: repeating-linear-gradient(90deg, #e8bd55 0 4px, #0d2a22 4px 6px); }
+.gpu-suporte .face { background: linear-gradient(90deg, #9aa6aa, #dfe6e8 40%, #8c989c); }
+.gpu-led { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(55, 226, 180, .5), transparent); }
+
+/* memória RAM */
+.ram-pcb .face { background: #0e3328; }
+.contatos-ouro { position: absolute; left: 6px; right: 6px; bottom: 0; height: 11px;
+  background: repeating-linear-gradient(90deg, #e8bd55 0 3px, #0e3328 3px 5px);
+  -webkit-mask: linear-gradient(90deg, #000 0 52%, transparent 52% 55%, #000 55%); mask: linear-gradient(90deg, #000 0 52%, transparent 52% 55%, #000 55%); }
+.ram-dissipador .face { background: linear-gradient(170deg, #2b3a3f, #12191c); border: 1px solid #3c4e53; }
+.ram-dissipador .f-frente { display: flex; align-items: center; justify-content: center; }
+.ram-rotulo { font-family: var(--mono); font-size: 13px; letter-spacing: .14em; color: #b9d3cc; }
+.ram-led .face { background: linear-gradient(90deg, var(--sinal) 0 var(--uso, 50%), #12312b var(--uso, 50%)); }
+.ram-led .f-cima, .ram-led .f-frente { box-shadow: 0 0 14px rgba(55, 226, 180, .7); }
+
+/* disco */
+.ssd .face { background: linear-gradient(150deg, #4b5559, #20292c 60%, #161d20); border: 1px solid #5a666a; }
+.ssd-etiqueta { position: absolute; inset: 16px; border-radius: 6px; padding: 12px 14px;
+  background: linear-gradient(160deg, #102b2f, #081a1d); border: 1px solid rgba(55, 226, 180, .35);
+  display: grid; grid-template-rows: auto auto 1fr auto; gap: 4px; }
+.ssd-tipo { font-weight: 800; font-size: 26px; letter-spacing: .06em; color: #f2fbf8; }
+.ssd-capacidade { font-family: var(--mono); font-size: 13px; color: #9fc0b8; }
+.ssd-barra { align-self: center; height: 7px; border-radius: 4px;
+  background: linear-gradient(90deg, #f2fbf8 0 calc(100% - var(--livre, 50%)), rgba(55, 226, 180, .35) 0); }
+.ssd-saude { font-family: var(--mono); font-size: 12px; letter-spacing: .14em; color: var(--sinal); }
+.ssd-saude.ruim { color: #ff8a7e; }
+.sata { position: absolute; left: 3px; right: 3px; top: 40px; height: 60px;
+  background: repeating-linear-gradient(0deg, #e8bd55 0 3px, #222 3px 5px); }
+.prato { position: absolute; inset: 14px 40px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .15); }
+
+/* ventoinha */
+.fan-moldura .face { background: linear-gradient(150deg, #263236, #0e1517); border: 1px solid #3a4a4f; }
+.fan-moldura .f-frente { border-radius: 14px; }
+.fan-anel { position: absolute; inset: 6px; border-radius: 50%; border: 2px solid var(--sinal);
+  box-shadow: 0 0 20px rgba(55, 226, 180, .7), inset 0 0 20px rgba(55, 226, 180, .5); }
+.parafuso { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(#9aa6aa, #2b3538); }
+
+/* bateria */
+.bateria .face { background: linear-gradient(160deg, #26343a, #10181b); border: 1px solid #3a4b50; }
+.celulas { position: absolute; left: 14px; right: 14px; top: 18px; height: 50px; border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, .25); overflow: hidden;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), rgba(255, 255, 255, .18) calc(25% - 1px) 25%); }
+.carga { height: 100%; background: linear-gradient(180deg, #6ff0c9, var(--sinal)); box-shadow: 0 0 18px rgba(55, 226, 180, .6); }
+.carga.baixa { background: linear-gradient(180deg, #ff9b8f, #ff6b5e); }
+.bateria-texto { position: absolute; left: 16px; bottom: 10px; font-family: var(--mono); font-size: 18px; color: #f2fbf8; }
+.raio { position: absolute; right: 18px; bottom: 6px; font-size: 22px; color: #ffd76a; }
+.bateria-polo .face { background: #8e9a9e; }
+
+/* roteador (internet) */
+.roteador .face { background: linear-gradient(170deg, #233034, #0d1416); border: 1px solid #39484c; }
+.roteador .f-frente { display: flex; gap: 14px; align-items: center; justify-content: center; }
+.led { width: 9px; height: 9px; border-radius: 50%; background: #23302f; }
+.led.ok { background: var(--sinal); box-shadow: 0 0 10px var(--sinal); animation: piscar 1.4s steps(2) infinite; }
+.led.ok:nth-child(2) { animation-delay: .3s; } .led.ok:nth-child(3) { animation-delay: .7s; }
+.led.falha { background: #f2b33d; box-shadow: 0 0 10px #f2b33d; }
+@keyframes piscar { 50% { opacity: .35; } }
+.antena .face { background: linear-gradient(90deg, #1c2629, #33454a, #1c2629); }
+.ondas { position: absolute; inset: 0;
+  background: repeating-radial-gradient(circle at 50% 50%, transparent 0 14px, rgba(55, 226, 180, .3) 14px 16px); }
+.ondas.sem-sinal { opacity: .15; }
+
+/* monitor (Windows) */
+.monitor .face { background: #0c1214; border: 1px solid #333f43; }
+.mon-tela { position: absolute; inset: 8px; border-radius: 3px; padding: 10px 12px;
+  background: linear-gradient(160deg, #0f3a3d, #0a2226); box-shadow: inset 0 0 30px rgba(55, 226, 180, .15); }
+.mon-barra { height: 6px; width: 40%; border-radius: 3px; background: rgba(255, 255, 255, .25); margin-bottom: 12px; }
+.mon-versao { font-weight: 700; font-size: 17px; color: #f2fbf8; }
+.mon-ligado { font-family: var(--mono); font-size: 12px; color: var(--sinal); margin-top: 4px; }
+.mon-grafico { position: absolute; left: 12px; right: 12px; bottom: 10px; height: 42px; display: flex; align-items: flex-end; gap: 4px; }
+.coluna { flex: 1; background: rgba(55, 226, 180, .55); border-radius: 2px 2px 0 0; animation: oscilar 2.6s ease-in-out infinite alternate; }
+.coluna:nth-child(3n) { animation-duration: 1.9s; } .coluna:nth-child(3n+1) { animation-duration: 3.3s; }
+@keyframes oscilar { from { height: 20%; } to { height: 95%; } }
+.monitor-pe .face, .monitor-base .face { background: linear-gradient(90deg, #3a464a, #1a2225); }
+
+/* ficha com os números da peça em destaque */
+.ficha-peca {
+  position: absolute; left: 50%; top: 0; transform: translateX(-50%);
+  width: min(460px, 88vw); text-align: center; opacity: 0; visibility: hidden; pointer-events: none;
+}
+.ficha-topo { margin: 0; font-family: var(--mono); font-size: .78rem; letter-spacing: .16em; text-transform: uppercase; color: var(--sinal); }
+.ficha-selo { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: .66rem;
+  border: 1px solid currentColor; letter-spacing: .1em; }
+.ficha-selo.exemplo { color: #f2b33d; }
+.ficha-nome { margin: 6px 0 0; color: #a9c6bf; font-size: .95rem; min-height: 1.2em; }
+.ficha-numero { margin: 2px 0 0; font-weight: 800; font-size: clamp(2.6rem, 6vw, 4rem); line-height: 1; color: #f2fbf8; letter-spacing: -.03em; }
+.ficha-numero small { font-size: .38em; font-weight: 600; color: #a9c6bf; margin-left: 8px; letter-spacing: 0; }
+.ficha-peca[data-estado="atencao"] .ficha-numero { color: #ffd27a; }
+.ficha-peca[data-estado="alerta"] .ficha-numero { color: #ff8a7e; }
+.ficha-detalhes { margin: 10px 0 0; font-family: var(--mono); font-size: .8rem; color: #8fb3ab; letter-spacing: .03em; line-height: 1.6; }
+.vitrine-legenda h2 { font-size: clamp(1.6rem, 3.6vw, 2.8rem); }
+.vitrine-legenda p { font-family: var(--mono); font-size: .8rem; letter-spacing: .08em; margin-top: 8px; }
 
 /* ---------- Cena 5: inteligência ---------- */
 .pilares {
@@ -246,6 +372,9 @@ html.intro-aberta, html.intro-aberta body { overflow: hidden; }
 .topo-direita { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
 @media (max-width: 700px) {
+  .legenda[data-cena="4"] { display: none; }   /* no celular as etiquetas das peças já dizem tudo */
+  .ficha-detalhes { font-size: .72rem; }
+  .vitrine-legenda { top: 64px; }
   .intro-trilho { display: none; }
   .legenda { bottom: 90px; }
   .pilares { grid-template-columns: 1fr; gap: 10px; top: 52%; }
