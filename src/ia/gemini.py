@@ -22,10 +22,13 @@ import urllib.request
 URL_BASE = "https://generativelanguage.googleapis.com/v1beta"
 # Ordem de tentativa. O Google às vezes lista um modelo mas não o libera para contas
 # novas (responde 404); por isso há vários. Para fixar um, use a variável GEMINI_MODEL.
+# Os primeiros são os que responderam no teste real (--testar-ia, dez/2026).
 MODELOS_PADRAO = (
-    "gemini-flash-latest", "gemini-3.5-flash", "gemini-flash-lite-latest",
-    "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite",
+    "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-lite-latest",
+    "gemini-flash-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite",
 )
+# Alguns servidores bloqueiam programas que não se identificam (resposta 403)
+USER_AGENT = "DiagnoPC-IA/1.0 (+https://github.com/brunopessino/DiagnoPC-IA)"
 # Erros do lado do Google que costumam ser passageiros (sobrecarga, instabilidade):
 # nesses casos vale tentar o próximo modelo da lista
 ERROS_TEMPORARIOS = (500, 502, 503, 504)
@@ -73,10 +76,17 @@ def _requisicao(url, chave, corpo=None, tempo_limite=60, abrir=urllib.request.ur
     dados = json.dumps(corpo).encode("utf-8") if corpo is not None else None
     pedido = urllib.request.Request(
         url, data=dados, method="POST" if corpo is not None else "GET",
-        headers={"Content-Type": "application/json", "x-goog-api-key": chave},
+        headers={"Content-Type": "application/json", "x-goog-api-key": chave, "User-Agent": USER_AGENT},
     )
     with abrir(pedido, timeout=tempo_limite) as resposta:
         return json.loads(resposta.read().decode("utf-8"))
+
+
+def eh_tempo_esgotado(erro):
+    """True quando o erro é só demora (o modelo pode estar lento); False se não há conexão."""
+    if isinstance(erro, TimeoutError):
+        return True
+    return isinstance(getattr(erro, "reason", None), TimeoutError)
 
 
 def _mensagem_erro_http(erro):
@@ -151,7 +161,10 @@ def perguntar_json(prompt, abrir=urllib.request.urlopen, tempo_limite=60):
                 falhas.append(f"{modelo}: {mensagem}")
                 continue
             raise ErroIA(mensagem)
-        except (urllib.error.URLError, TimeoutError, OSError):
+        except (urllib.error.URLError, TimeoutError, OSError) as erro:
+            if eh_tempo_esgotado(erro):  # modelo lento: tenta o próximo
+                falhas.append(f"{modelo}: demorou demais para responder.")
+                continue
             raise ErroIA("não foi possível falar com a API (sem internet ou tempo esgotado).")
         _modelo_que_funcionou = modelo
         return extrair_json(texto_da_resposta(resposta)), modelo
@@ -177,8 +190,9 @@ def testar_modelos(abrir=urllib.request.urlopen):
             resultados.append((modelo, "OK, funcionando"))
         except urllib.error.HTTPError as erro:
             resultados.append((modelo, _mensagem_erro_http(erro)))
-        except (urllib.error.URLError, TimeoutError, OSError):
-            resultados.append((modelo, "sem resposta (internet ou tempo esgotado)"))
+        except (urllib.error.URLError, TimeoutError, OSError) as erro:
+            resultados.append((modelo, "demorou demais para responder" if eh_tempo_esgotado(erro)
+                               else "sem resposta (sem internet?)"))
     return resultados
 
 

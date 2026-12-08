@@ -92,13 +92,13 @@ python src/executar.py          # DiagnoPC original, só perguntas
 
 O programa tenta as IAs na ordem **Gemini → Groq → OpenRouter** (só as que têm chave no `.env`). Se uma falhar por qualquer motivo, passa para a próxima, e lembra a que funcionou para a chamada seguinte. No Groq, o padrão é `llama-3.3-70b-versatile` (depois `llama-3.1-8b-instant`); no OpenRouter, `openrouter/free`, que escolhe um modelo gratuito disponível. Cada um pode ser fixado com `GROQ_MODEL` e `OPENROUTER_MODEL`.
 
-No Gemini, sem a variável `GEMINI_MODEL`, o programa tenta, em ordem: `gemini-flash-latest`, `gemini-3.5-flash`, `gemini-flash-lite-latest`, `gemini-3.5-flash-lite`, `gemini-2.5-flash` e `gemini-2.5-flash-lite`. Ele passa para o próximo quando um modelo não está liberado para a chave (404), está sem cota (429) ou sobrecarregado (5xx), e lembra o modelo que funcionou para a chamada seguinte. Se nenhum responder, a mensagem mostra o motivo de cada um. O `--testar-ia` mostra quais IAs e modelos funcionam com as suas chaves; para fixar um, use `GEMINI_MODEL` no `.env`.
+No Gemini, sem a variável `GEMINI_MODEL`, o programa tenta, em ordem: `gemini-3.5-flash`, `gemini-3.5-flash-lite`, `gemini-flash-lite-latest`, `gemini-flash-latest`, `gemini-2.5-flash` e `gemini-2.5-flash-lite`. Ele passa para o próximo quando um modelo não está liberado para a chave (404), está sem cota (429), sobrecarregado (5xx) ou demorando demais, e lembra o modelo que funcionou para a chamada seguinte. Se nenhum responder, a mensagem mostra o motivo de cada um. O `--testar-ia` mostra quais IAs e modelos funcionam com as suas chaves; para fixar um, use `GEMINI_MODEL` no `.env`.
 
 ## Testes
 
 ```bash
 python tests/test_sistema.py      # 19 testes do motor de regras original
-python tests/test_ia_e_coleta.py  # 44 testes das partes novas
+python tests/test_ia_e_coleta.py  # 47 testes das partes novas
 ```
 
 Nenhum teste usa internet nem a chave real: as respostas da API e do LibreHardwareMonitor são simuladas. Eles cobrem a leitura dos sensores, a conversão de medições em fatos, a validação da IA, o filtro de segurança, a troca de modelo e de IA quando uma falha, a chave fora da URL e o fluxo completo de um disco com falha.

@@ -300,6 +300,32 @@ def test_testar_modelos_mostra_cada_resultado():
     assert "404" in resultados[0][1] and resultados[1][1].startswith("OK")
 
 
+def test_modelo_lento_passa_para_o_proximo():
+    abrir = abridor(urllib.error.URLError(TimeoutError("timed out")), resposta_gemini({"ok": 3}))
+    objeto, modelo = gemini.perguntar_json("oi", abrir=abrir)
+    assert objeto == {"ok": 3} and modelo == gemini.MODELOS_PADRAO[1]
+
+
+def test_programa_se_identifica_nas_requisicoes():
+    registro = []
+    gemini.perguntar_json("oi", abrir=abridor(resposta_gemini({"ok": 1}), registro=registro))
+    assert registro[0].get_header("User-agent", "").startswith("DiagnoPC-IA")
+    with Reservas(openrouter=False):
+        registro = []
+        openai_compat.perguntar("https://x", "k", "m", "oi",
+                                abrir=abridor(resposta_openai({"ok": 1}), registro=registro))
+        assert registro[0].get_header("User-agent", "").startswith("DiagnoPC-IA")
+
+
+def test_401_e_403_tem_mensagens_diferentes():
+    for codigo, trecho in ((401, "chave recusada"), (403, "bloqueado")):
+        try:
+            openai_compat.perguntar("https://x", "k", "m", "oi", abrir=abridor(erro_http(codigo)))
+            assert False, "deveria falhar"
+        except gemini.ErroIA as erro:
+            assert trecho in str(erro)
+
+
 def test_chave_recusada_para_na_hora():
     try:
         gemini.perguntar_json("oi", abrir=abridor(erro_http(400, "API key not valid")))

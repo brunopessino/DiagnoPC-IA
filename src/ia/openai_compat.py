@@ -14,7 +14,7 @@ import json
 import urllib.error
 import urllib.request
 
-from .gemini import ERROS_TEMPORARIOS, ErroIA, extrair_json
+from .gemini import ERROS_TEMPORARIOS, USER_AGENT, ErroIA, eh_tempo_esgotado, extrair_json
 
 
 def _mensagem_erro_http(erro):
@@ -22,8 +22,10 @@ def _mensagem_erro_http(erro):
         detalhe = json.loads(erro.read().decode("utf-8")).get("error", {}).get("message", "")
     except Exception:
         detalhe = ""
-    if erro.code in (401, 403):
-        return "chave recusada (confira a chave no .env)."
+    if erro.code == 401:
+        return "chave recusada (erro 401). Confira se a chave foi colada inteira no .env."
+    if erro.code == 403:
+        return f"acesso bloqueado pelo servidor (erro 403). {str(detalhe)[:150]}".strip()
     if erro.code == 429:
         return "limite gratuito atingido por agora (erro 429)."
     if erro.code == 404:
@@ -43,15 +45,16 @@ def perguntar(url_base, chave, modelo, prompt, abrir=urllib.request.urlopen, tem
     pedido = urllib.request.Request(
         f"{url_base}/chat/completions", data=json.dumps(corpo).encode("utf-8"), method="POST",
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {chave}",
-                 "X-Title": "DiagnoPC IA"},
+                 "User-Agent": USER_AGENT, "X-Title": "DiagnoPC IA"},
     )
     try:
         with abrir(pedido, timeout=tempo_limite) as resposta:
             dados = json.loads(resposta.read().decode("utf-8"))
     except urllib.error.HTTPError as erro:
         raise ErroIA(_mensagem_erro_http(erro))
-    except (urllib.error.URLError, TimeoutError, OSError):
-        raise ErroIA("sem resposta (internet ou tempo esgotado).")
+    except (urllib.error.URLError, TimeoutError, OSError) as erro:
+        raise ErroIA("demorou demais para responder." if eh_tempo_esgotado(erro)
+                     else "sem resposta (sem internet?).")
     except ValueError:
         raise ErroIA("resposta em formato inesperado.")
     try:
