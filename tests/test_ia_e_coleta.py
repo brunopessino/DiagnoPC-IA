@@ -760,11 +760,12 @@ def test_pecas_mostram_o_modelo_de_cada_peca_e_a_placa_mae():
 def test_apresentacao_existe_pode_ser_pulada_e_nao_usa_scripts_de_fora():
     web = Path(__file__).resolve().parent.parent / "src" / "web"
     html = (web / "index.html").read_text(encoding="utf-8")
-    assert 'id="intro"' in html and 'id="intro-pular"' in html and 'id="btn-apresentacao"' in html
+    assert 'id="intro"' in html and 'id="intro-pular"' in html
+    assert 'btn-apresentacao' not in html                          # a abertura não é opcional: abre sempre
     assert html.index('src="app.js"') < html.index('src="intro.js"')          # o app funciona mesmo sem a apresentação
     assert "http://" not in html and "https://" not in html         # nada carregado da internet
     js = (web / "intro.js").read_text(encoding="utf-8")
-    assert "prefers-reduced-motion" in js and "Escape" in js
+    assert "Escape" in js and "\n  abrir();" in js                  # abre sempre ao iniciar; Esc pula
     assert html.index('src="intro-pecas.js"') < html.index('src="intro.js"')
     pecas = (web / "intro-pecas.js").read_text(encoding="utf-8")
     assert '"tela"' not in pecas   # ".tela" é a classe das telas do app (o app esconde tudo com ela)

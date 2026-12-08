@@ -247,11 +247,13 @@ class Manipulador(SimpleHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(dados)))
-        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(dados)
 
     def end_headers(self):
+        # o navegador nunca guarda a página: depois de atualizar os arquivos,
+        # a nova versão aparece na hora (sem precisar limpar o cache)
+        self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Content-Security-Policy",

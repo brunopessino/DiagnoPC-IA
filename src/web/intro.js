@@ -24,7 +24,6 @@
   const P = window.DiagnoPCPecas;
   if (!intro || !P) return;
 
-  const movimentoReduzido = window.matchMedia("(prefers-reduced-motion: reduce)");
   const BASE_VH = 1200;       // quanto se rola do começo ao fim (a trilha tem isso + 1 tela)
 
   /* ---------- roteiro: em que ponto da rolagem (0 a 1) cada coisa acontece ---------- */
@@ -413,11 +412,7 @@
   intro.addEventListener("keydown", (e) => { if (e.key === "Escape") concluir(true); });
   intro.addEventListener("pointermove", (e) => { mouseAlvoX = (e.clientX / window.innerWidth) * 2 - 1; });
   window.addEventListener("resize", () => { if (!intro.hidden) medir(); });
-  const botaoRever = $("btn-apresentacao");
-  if (botaoRever) botaoRever.addEventListener("click", abrir);
-
-  // A abertura aparece toda vez que o sistema inicia.
-  // Quem prefere menos movimento (configuração do Windows) vai direto ao painel;
-  // a abertura continua disponível pelo botão "Abertura" no topo.
-  if (!movimentoReduzido.matches) abrir();
+  // A abertura é o início do sistema: abre SEMPRE que o DiagnoPC é aberto
+  // (não é uma apresentação opcional). Ela só anda quando a pessoa rola.
+  abrir();
 })();

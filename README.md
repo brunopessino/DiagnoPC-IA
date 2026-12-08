@@ -126,8 +126,8 @@ Quando a última peça encaixa, o computador **liga**: as trilhas da placa acend
 ![Ligando: a tela mostra o sistema iniciando](docs/telas/abertura-ligando.png)
 ![Transição para o painel](docs/telas/abertura-transicao.png)
 
-- **Pular:** botão "Pular abertura" no canto ou tecla `Esc`. O botão **Abertura** no topo mostra outra vez.
-- **Movimento reduzido:** se o Windows estiver com "Efeitos de animação" desligado, ela não abre sozinha.
+- **Obrigatória:** a abertura é o início do sistema, não uma apresentação opcional. Abre sempre que o DiagnoPC é aberto (também ao recarregar a página). Ela só anda quando você rola.
+- **Pular:** botão "Pular abertura" no canto ou tecla `Esc`.
 - **A abertura não lê o computador.** Quem lê é a medição (abaixo).
 - **Sem bibliotecas de fora:** só HTML, CSS 3D e Canvas (`src/web/intro.js`, `intro-pecas.js` e `intro.css`). GSAP e Three.js foram avaliados e descartados: o programa precisa funcionar sem internet e a página só aceita scripts dela mesma.
 - **Não mexe no app:** a abertura é uma camada por cima; se ela falhar, o painel funciona do mesmo jeito.
@@ -147,7 +147,8 @@ Depois de **Sim, medir este computador**, o resultado da leitura do seu hardware
 - Os números são **só os da medição**: nada de exemplo. Peça que não pôde ser lida aparece apagada, com o motivo.
 - Os modelos das peças vêm do Windows (`ler_hardware` em `src/coleta/windows.py`, sem precisar de administrador). Temperaturas, ventoinhas e a temperatura da placa-mãe vêm do LibreHardwareMonitor.
 - As peças e os achados de cada uma são montados em `src/pecas_medidas.py` e chegam pela rota `/api/medir` (campo `pecas`). O desenho fica em `src/web/montagem.js` e `montagem.css`.
-- Botão **Pular para a lista** a qualquer momento. Com o movimento reduzido ligado no Windows, o PC já aparece montado e as fichas ficam em grade.
+- Botão **Pular para a lista** a qualquer momento.
+- O servidor manda o navegador não guardar a página (`Cache-Control: no-store`): depois de atualizar os arquivos, a versão nova aparece na hora.
 
 ## Testes
 

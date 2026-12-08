@@ -34,11 +34,9 @@
   const finalEl = $("montagem-final");
   const pontosEl = $("montagem-pontos");
   const textoAcessivel = $("montagem-texto");
-  const grade = $("montagem-grade");
   const campos = ["kicker", "estado", "nome", "numero", "unidade", "motivo", "detalhes", "achados"]
     .reduce((acc, k) => { acc[k] = $(`mf-${k}`); return acc; }, {});
 
-  const movimentoReduzido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const limitar = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const faixa = (v, a, b) => limitar((v - a) / (b - a));
   const misturar = (a, b, t) => a + (b - a) * t;
@@ -102,7 +100,6 @@
     L.Sfinal = L.estreito ? L.S0 : L.S0 * 1.05;
     L.cxFinal = L.estreito ? W / 2 : W * 0.5;
     L.cyFinal = L.estreito ? H * 0.38 : H * 0.48;
-    if (raiz.classList.contains("estatica")) { L.Sfinal = L.S0 * 0.82; L.cyFinal = H * 0.36; }
     // vitrine: onde a peça em destaque fica e o tamanho dela
     L.vx = L.estreito ? W / 2 : W * 0.37;
     L.vy = L.estreito ? H * 0.3 : H * 0.52;
@@ -234,20 +231,6 @@
     }));
   }
 
-  /* grade com todas as fichas (para quem pede menos movimento) */
-  function montarGrade() {
-    grade.replaceChildren(...pecas.map((p, i) => {
-      const c = document.createElement("div");
-      c.className = "mg-cartao";
-      c.dataset.estado = p.dados.estado;
-      preencherFicha(i);
-      c.appendChild(fichaEl.querySelector(".mf-corpo").cloneNode(true));
-      c.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
-      return c;
-    }));
-    grade.hidden = false;
-  }
-
   /* ---------- quadro a quadro ---------- */
   function progresso() {
     const r = raiz.getBoundingClientRect();
@@ -375,11 +358,9 @@
     limparPecas();
     raiz.hidden = false;
     raiz.className = "montagem medindo";
-    grade.hidden = true;
     textoAcessivel.replaceChildren();
     medir();
     modo = "medindo";
-    if (movimentoReduzido) { desenharMedindo(0); cancelAnimationFrame(quadro); return; }
     ligar();
   }
 
@@ -390,19 +371,6 @@
     preencherFinal();
     montarPontos();
     passoAtual = -1;
-    if (movimentoReduzido) {
-      // sem rolagem animada: o computador já aparece montado e as fichas ficam em grade
-      raiz.className = "montagem estatica";
-      vitrineEl.hidden = true;
-      medir();
-      modo = "historia";
-      raiz.style.height = "";
-      desenharHistoria(1, passos - 0.001);
-      finalEl.style.opacity = "1"; finalEl.style.visibility = "visible";
-      cancelAnimationFrame(quadro);
-      montarGrade();
-      return;
-    }
     raiz.className = "montagem historia";
     vitrineEl.hidden = false;
     medir();
@@ -417,12 +385,11 @@
     cancelAnimationFrame(quadro);
     modo = "parado";
     raiz.hidden = true;
-    grade.hidden = true;
   }
 
   $("montagem-pular").addEventListener("click", () => {
     const destino = document.getElementById("medicoes-resultado");
-    if (destino) destino.scrollIntoView({ behavior: movimentoReduzido ? "auto" : "smooth", block: "start" });
+    if (destino) destino.scrollIntoView({ behavior: "smooth", block: "start" });
   });
   $("montagem-ver-lista").addEventListener("click", () => $("montagem-pular").click());
   window.addEventListener("resize", () => { if (modo !== "parado") medir(); });
@@ -442,7 +409,7 @@
   const observador = new MutationObserver(() => {
     const tela = document.getElementById("tela-medicoes");
     if (tela && tela.hidden && modo !== "parado") { cancelAnimationFrame(quadro); }
-    else if (tela && !tela.hidden && modo !== "parado" && !movimentoReduzido) ligar();
+    else if (tela && !tela.hidden && modo !== "parado") ligar();
   });
   const telaMedicoes = document.getElementById("tela-medicoes");
   if (telaMedicoes) observador.observe(telaMedicoes, { attributes: true, attributeFilter: ["hidden"] });
