@@ -250,6 +250,22 @@ def test_modelo_inexistente_ou_sem_cota_tenta_o_proximo():
     assert objeto == {"ok": 1} and modelo == gemini.MODELOS_PADRAO[2]
 
 
+def test_modelo_sobrecarregado_tenta_o_proximo():
+    abrir = abridor(erro_http(503, "This model is currently experiencing high demand."),
+                    resposta_gemini({"ok": 2}))
+    objeto, modelo = gemini.perguntar_json("oi", abrir=abrir)
+    assert objeto == {"ok": 2} and modelo == gemini.MODELOS_PADRAO[1]
+
+
+def test_todos_sobrecarregados_da_mensagem_em_portugues():
+    abrir = abridor(erro_http(503), erro_http(503), erro_http(503))
+    try:
+        gemini.perguntar_json("oi", abrir=abrir)
+        assert False, "deveria falhar"
+    except gemini.ErroIA as erro:
+        assert "sobrecarregados" in str(erro)
+
+
 def test_chave_recusada_para_na_hora():
     try:
         gemini.perguntar_json("oi", abrir=abridor(erro_http(400, "API key not valid")))

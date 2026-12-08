@@ -21,7 +21,12 @@ import urllib.request
 
 URL_BASE = "https://generativelanguage.googleapis.com/v1beta"
 MODELOS_PADRAO = ("gemini-flash-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite")
-PASTA_PROJETO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Erros do lado do Google que costumam ser passageiros (sobrecarga, instabilidade):
+# nesses casos vale tentar o próximo modelo da lista
+ERROS_TEMPORARIOS = (500, 502, 503, 504)
+# Erros em que faz sentido passar para o próximo modelo
+ERROS_TENTAR_PROXIMO = (404, 429) + ERROS_TEMPORARIOS
+PASTA_PROJETO =os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 class ErroIA(Exception):
@@ -77,6 +82,8 @@ def _mensagem_erro_http(erro):
         return "a cota gratuita da IA acabou por agora. Tente mais tarde."
     if erro.code == 404:
         return "o modelo de IA não foi encontrado."
+    if erro.code in ERROS_TEMPORARIOS:
+        return "os modelos de IA estão sobrecarregados agora. Tente de novo em alguns minutos."
     return f"a API respondeu com erro {erro.code}. {detalhe}".strip()
 
 
@@ -109,8 +116,9 @@ def texto_da_resposta(resposta):
 def perguntar_json(prompt, abrir=urllib.request.urlopen, tempo_limite=60):
     """
     Envia o prompt e devolve (objeto_json, modelo_usado).
-    Tenta os modelos em ordem; passa para o próximo só quando o modelo não existe
-    ou está sem cota. Outros erros (chave errada, sem internet) param na hora.
+    Tenta os modelos em ordem; passa para o próximo quando o modelo não existe,
+    está sem cota ou está sobrecarregado (erros 5xx). Outros erros (chave errada,
+    sem internet) param na hora.
     """
     chave = obter_chave()
     if not chave:
@@ -126,7 +134,7 @@ def perguntar_json(prompt, abrir=urllib.request.urlopen, tempo_limite=60):
             resposta = _requisicao(url, chave, corpo, tempo_limite, abrir)
         except urllib.error.HTTPError as erro:
             ultimo_erro = _mensagem_erro_http(erro)
-            if erro.code in (404, 429):
+            if erro.code in ERROS_TENTAR_PROXIMO:
                 continue
             raise ErroIA(ultimo_erro)
         except (urllib.error.URLError, TimeoutError, OSError):

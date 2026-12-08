@@ -82,13 +82,13 @@ python src/app.py --modelos     # lista os modelos de IA que a sua chave pode us
 python src/executar.py          # DiagnoPC original, só perguntas
 ```
 
-Sem a variável `GEMINI_MODEL`, o programa tenta `gemini-flash-latest`, depois `gemini-2.5-flash` e `gemini-2.5-flash-lite`, e passa para o próximo se um não existir ou estiver sem cota.
+Sem a variável `GEMINI_MODEL`, o programa tenta `gemini-flash-latest`, depois `gemini-2.5-flash` e `gemini-2.5-flash-lite`, e passa para o próximo se um não existir, estiver sem cota ou sobrecarregado.
 
 ## Testes
 
 ```bash
 python tests/test_sistema.py      # 19 testes do motor de regras original
-python tests/test_ia_e_coleta.py  # 31 testes das partes novas
+python tests/test_ia_e_coleta.py  # 33 testes das partes novas
 ```
 
 Nenhum teste usa internet nem a chave real: as respostas da API e do LibreHardwareMonitor são simuladas. Eles cobrem a leitura dos sensores, a conversão de medições em fatos, a validação da IA, o filtro de segurança, a troca de modelo quando um falha, a chave fora da URL e o fluxo completo de um disco com falha.
