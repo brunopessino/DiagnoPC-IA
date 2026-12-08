@@ -6,8 +6,88 @@
   <title>DiagnoPC IA</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="estilo.css">
+  <link rel="stylesheet" href="intro.css">
 </head>
 <body>
+  <!-- ============ APRESENTAÇÃO (a rolagem controla as animações) ============ -->
+  <div id="intro" tabindex="-1" hidden aria-label="Apresentação do DiagnoPC IA">
+    <div class="intro-trilha">
+      <div class="intro-palco">
+        <div class="intro-fundo" id="intro-fundo">
+          <canvas id="intro-canvas" aria-hidden="true"></canvas>
+
+          <div class="energia" id="cena-energia" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>
+          </div>
+
+          <div class="chip-palco" aria-hidden="true">
+            <div class="chip" id="chip">
+              <div class="camada chip-sombra"></div>
+              <div class="camada chip-borda"></div>
+              <div class="camada chip-pinos" id="chip-pinos"></div>
+              <div class="camada chip-substrato" id="chip-substrato"></div>
+              <div class="camada chip-die" id="chip-die">
+                <div class="nucleo"></div><div class="nucleo"></div><div class="nucleo"></div><div class="nucleo"></div>
+                <div class="nucleo"></div><div class="nucleo"></div><div class="nucleo"></div><div class="nucleo"></div>
+              </div>
+              <div class="camada chip-ihs" id="chip-ihs">
+                <div class="gravacao">
+                  <svg class="marca-pulso" viewBox="0 0 32 14"><polyline points="1,8 7,8 10,2 15,13 19,5 22,8 31,8"/></svg>
+                  <b>Diagno<span>PC</span></b>
+                  <small>DPC·IA · 2026</small>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="rotulo-chip" id="rotulo-ihs" aria-hidden="true"><b>01</b> Tampa metálica · dissipa o calor</div>
+          <div class="rotulo-chip" id="rotulo-die" aria-hidden="true"><b>02</b> Núcleos · onde tudo é calculado</div>
+          <div class="rotulo-chip" id="rotulo-sub" aria-hidden="true"><b>03</b> Substrato · leva a energia</div>
+          <div class="rotulo-chip" id="rotulo-pin" aria-hidden="true"><b>04</b> Contatos · conversam com a placa</div>
+          <div class="leitura-cpu" id="leitura-cpu" aria-hidden="true">
+            <div class="sub">sensor · processador</div>
+            <div class="numero"><span id="temp-cpu">32</span><small> °C</small></div>
+            <div class="sub" id="freq-cpu">0,8 GHz</div>
+          </div>
+
+          <div id="componentes" aria-hidden="true">
+            <div class="componente"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="1"/><path d="M7 7v10M11 7v10M15 7v10M5 17v3M19 17v3"/></svg><strong>Memória RAM</strong><span>uso em tempo real</span></div>
+            <div class="componente"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="12" r="4"/><path d="M12 12l3-2"/></svg><strong>Disco · SMART</strong><span>saúde e erros</span></div>
+            <div class="componente"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="15" cy="12" r="3"/><path d="M5 9h4M5 12h4M5 15h4"/></svg><strong>Placa de vídeo</strong><span>temperatura</span></div>
+            <div class="componente"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12c0-4 2-6 5-6M12 12c4 0 6 2 6 5M12 12c0 4-2 6-5 6M12 12c-4 0-6-2-6-5"/></svg><strong>Ventoinhas</strong><span>calor e ruído</span></div>
+            <div class="componente"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r=".8"/></svg><strong>Rede</strong><span>internet e DNS</span></div>
+            <div class="componente"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H4zM8 20h8M12 16v4"/><path d="M7 10l3-3 3 4 4-3"/></svg><strong>Windows</strong><span>eventos e inicialização</span></div>
+          </div>
+
+          <div class="pilares" id="pilares" aria-hidden="true">
+            <div class="pilar"><div class="num">01 · MEDIR</div><h3>Sensores</h3><p>O hardware fala por números.</p></div>
+            <div class="pilar"><div class="num">02 · ENTENDER</div><h3>Inteligência artificial</h3><p>Lê o problema com as suas palavras.</p></div>
+            <div class="pilar decide"><div class="num">03 · DECIDIR</div><h3>13 regras</h3><p>Baseadas em fabricantes. A palavra final é delas.</p></div>
+          </div>
+
+          <div class="intro-logo" id="intro-logo" aria-hidden="true">
+            <span class="logo"><svg viewBox="0 0 32 32"><polyline points="2,17 9,17 12,9 17,25 21,13 24,17 30,17"/></svg></span>
+            <span class="marca-texto">Diagno<b>PC</b> <span class="marca-ia">IA</span></span>
+          </div>
+          <p class="slogan" id="slogan" aria-hidden="true">Medir · Entender · Decidir</p>
+
+          <div class="legenda" data-cena="1"><p class="kicker">01 · Despertar</p><h2>Todo computador<br>conta uma história.</h2><p>Basta saber ouvir.</p></div>
+          <div class="legenda direita" data-cena="2"><p class="kicker">02 · Energia</p><h2>A energia percorre<br>cada trilha.</h2><p>Milhares de caminhos, um destino.</p></div>
+          <div class="legenda" data-cena="3a"><p class="kicker">03 · Processador</p><h2>O coração<br>da máquina.</h2><p>Bilhões de cálculos por segundo, num quadrado de poucos centímetros.</p></div>
+          <div class="legenda" data-cena="3b"><p class="kicker">03 · Por dentro</p><h2>Cada camada<br>tem uma função.</h2><p>E cada uma pode esquentar, falhar ou avisar.</p></div>
+          <div class="legenda direita" data-cena="4"><p class="kicker">04 · Componentes e sensores</p><h2>Tudo é medido.</h2><p>Memória, disco, temperatura, rede, registros do Windows.</p></div>
+          <div class="legenda topo-centro" data-cena="5"><p class="kicker">05 · Inteligência</p><h2>Números viram respostas.</h2></div>
+        </div>
+
+        <div class="intro-barra" id="intro-barra"></div>
+        <nav class="intro-trilho" id="intro-trilho" aria-label="Cenas da apresentação"></nav>
+        <button class="intro-pular" id="intro-pular" type="button">Pular apresentação</button>
+        <div class="intro-dica" id="intro-dica" aria-hidden="true"><span class="rato"></span>role para continuar</div>
+        <p class="sr-only">Apresentação animada: o computador desperta, a energia percorre os circuitos, o processador é mostrado por dentro,
+          os sensores são apresentados, a inteligência do DiagnoPC IA é revelada e a apresentação se transforma no painel do sistema.
+          Use o botão Pular apresentação para ir direto ao painel.</p>
+      </div>
+    </div>
+  </div>
   <header class="topo">
     <button class="marca" id="btn-marca" type="button" title="Voltar ao início">
       <span class="logo" aria-hidden="true">
@@ -15,7 +95,10 @@
       </span>
       <span class="marca-texto">Diagno<b>PC</b> <span class="marca-ia">IA</span></span>
     </button>
-    <span class="status-ia" id="status-ia">verificando IAs…</span>
+    <div class="topo-direita">
+      <button class="btn-apresentacao" id="btn-apresentacao" type="button" title="Ver a apresentação de novo">▶ Apresentação</button>
+      <span class="status-ia" id="status-ia">verificando IAs…</span>
+    </div>
   </header>
 
   <nav class="etapas" aria-label="Etapas do diagnóstico">
@@ -188,5 +271,6 @@
     DiagnoPC IA · triagem, não diagnóstico definitivo · as regras têm prioridade sobre a IA
   </footer>
   <script src="app.js"></script>
+  <script src="intro.js"></script>
 </body>
 </html>

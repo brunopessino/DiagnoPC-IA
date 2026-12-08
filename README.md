@@ -116,11 +116,23 @@ O programa tenta as IAs na ordem **Gemini → Groq → OpenRouter** (só as que 
 
 No Gemini, sem a variável `GEMINI_MODEL`, o programa tenta, em ordem: `gemini-3.5-flash`, `gemini-3.5-flash-lite`, `gemini-flash-lite-latest`, `gemini-flash-latest`, `gemini-2.5-flash` e `gemini-2.5-flash-lite`. Ele passa para o próximo quando um modelo não está liberado para a chave (404), está sem cota (429), sobrecarregado (5xx) ou demorando demais, e lembra o modelo que funcionou para a chamada seguinte. Se nenhum responder, a mensagem mostra o motivo de cada um. O `--testar-ia` mostra quais IAs e modelos funcionam com as suas chaves; para fixar um, use `GEMINI_MODEL` no `.env`.
 
+### Apresentação de abertura
+
+Na primeira vez que a interface abre, aparece uma apresentação controlada pela rolagem do mouse (ou pelo dedo, no celular). Ela conta em 7 cenas o que o DiagnoPC faz: o PC liga, a energia corre pelas trilhas da placa, o processador aparece em 3D e se abre em camadas (tampa metálica, núcleos, substrato e pinos), os componentes medidos aparecem em volta dele, a energia passa por Medir → Entender → Decidir, a linha do monitor cardíaco vira o ícone da logo e, por fim, o fundo encolhe até virar a barra do topo, a logo pousa no lugar dela e o painel real sobe por baixo.
+
+![Processador aberto em camadas](docs/telas/apresentacao-processador.png)
+![Transição para o painel](docs/telas/apresentacao-transicao.png)
+
+- **Pular:** botão "Pular apresentação" no canto ou tecla `Esc`. Depois de vista ou pulada, ela não abre sozinha de novo (fica guardado no navegador); o botão **Apresentação** no topo mostra outra vez.
+- **Movimento reduzido:** se o Windows estiver com "Efeitos de animação" desligado, ela não abre sozinha.
+- **Sem bibliotecas de fora:** feita só com HTML, CSS 3D e Canvas (`src/web/intro.js` e `intro.css`). GSAP e Three.js foram avaliados e descartados: o programa precisa funcionar sem internet e a página só aceita scripts dela mesma.
+- **Não mexe no app:** a apresentação é uma camada por cima; se ela falhar, o painel funciona do mesmo jeito.
+
 ## Testes
 
 ```bash
 python tests/test_sistema.py      # 19 testes do motor de regras original
-python tests/test_ia_e_coleta.py  # 60 testes das partes novas
+python tests/test_ia_e_coleta.py  # 61 testes das partes novas
 ```
 
 Nenhum teste usa internet nem a chave real: as respostas da API e do LibreHardwareMonitor são simuladas. Eles cobrem a leitura dos sensores, a conversão de medições em fatos, a validação da IA, o filtro de segurança, a troca de modelo e de IA quando uma falha, a chave fora da URL e o fluxo completo de um disco com falha.
@@ -132,6 +144,7 @@ src/
   app.py                  programa principal (tela do terminal)
   interface_web.py        servidor da interface no navegador (só localhost)
   web/                    telas: index.html, estilo.css, app.js
+                          apresentação: intro.js, intro.css
   diagnostico.py          junta medições, IA e regras
   fatos_automaticos.py    medições -> fatos e evidências (com os LIMITES)
   instalar_sensores.py    baixa o LibreHardwareMonitor oficial para ferramentas/

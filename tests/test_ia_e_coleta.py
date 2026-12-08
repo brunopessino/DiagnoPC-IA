@@ -12,6 +12,7 @@ import io
 import json
 import os
 import sys
+from pathlib import Path
 import urllib.error
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
@@ -658,6 +659,16 @@ def test_interface_descarta_fatos_inventados_enviados_pela_tela():
     web.api_inicio({})
     assert web.limpar_fatos({"lentidao_geral": True, "hack": True, "desliga_sozinho": "sim"}) == \
         {"lentidao_geral": True}
+
+
+def test_apresentacao_existe_pode_ser_pulada_e_nao_usa_scripts_de_fora():
+    web = Path(__file__).resolve().parent.parent / "src" / "web"
+    html = (web / "index.html").read_text(encoding="utf-8")
+    assert 'id="intro"' in html and 'id="intro-pular"' in html and 'id="btn-apresentacao"' in html
+    assert html.index("app.js") < html.index("intro.js")          # o app funciona mesmo sem a apresentação
+    assert "http://" not in html and "https://" not in html         # nada carregado da internet
+    js = (web / "intro.js").read_text(encoding="utf-8")
+    assert "prefers-reduced-motion" in js and "Escape" in js
 
 
 # ============================================================ executor
