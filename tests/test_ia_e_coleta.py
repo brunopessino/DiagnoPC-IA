@@ -661,6 +661,38 @@ def test_interface_descarta_fatos_inventados_enviados_pela_tela():
         {"lentidao_geral": True}
 
 
+def test_pecas_da_medicao_trazem_estado_e_achados_de_cada_peca():
+    import fatos_automaticos, pecas_medidas
+    medicoes = {
+        "memoria": {"total_gb": 16.0, "uso_percentual": 93.0},
+        "processador": {"uso_percentual": 10.0, "nucleos": 8},
+        "disco": {"unidade": "C:\\", "total_gb": 500.0, "livre_gb": 200.0, "livre_percentual": 40.0},
+        "saude_discos": [{"nome": "SSD X", "tipo": "SSD", "saude": "Unhealthy", "estado": "OK"}],
+        "temperaturas": {"cpu": {"atual_c": 70.0, "maxima_c": 98.0}, "gpu": {"atual_c": 55.0, "maxima_c": 60.0}},
+        "internet": {"alcanca_internet": True, "dns_funciona": True},
+        "bateria": None,
+    }
+    i = fatos_automaticos.interpretar(medicoes)
+    pecas = {p["tipo"]: p for p in pecas_medidas.montar(medicoes, i, None)}
+    assert pecas["ram"]["estado"] == "atencao" and pecas["ram"]["numero"] == "93"
+    assert pecas["disco"]["estado"] == "alerta"                 # SMART ruim
+    assert pecas["cpu"]["estado"] == "alerta"                   # 98 °C de máxima
+    assert pecas["gpu"]["estado"] == "ok"                       # o alerta de calor é só do processador
+    assert "bateria" not in pecas                               # computador de mesa
+    assert "ventoinha" not in pecas                             # nenhuma ventoinha lida: não é inventada
+    assert all(a["texto"] for p in pecas.values() for a in p["achados"])
+
+
+def test_pecas_sem_temperatura_aparecem_como_nao_lidas():
+    import fatos_automaticos, pecas_medidas
+    medicoes = {"memoria": {"total_gb": 8.0, "uso_percentual": 40.0},
+                "processador": {"uso_percentual": 5.0, "nucleos": 4}}
+    pecas = {p["tipo"]: p for p in pecas_medidas.montar(medicoes, fatos_automaticos.interpretar(medicoes), None)}
+    assert pecas["gpu"]["lido"] is False and pecas["gpu"]["estado"] == "sem_leitura"
+    assert pecas["cpu"]["motivo"] and pecas["cpu"]["unidade"] == "% de uso"
+    assert pecas_medidas.br(1234.5, 1) == "1.234,5"
+
+
 def test_ao_vivo_resume_sensores_da_biblioteca():
     from coleta import sensores
     pecas = [
@@ -707,6 +739,8 @@ def test_apresentacao_existe_pode_ser_pulada_e_nao_usa_scripts_de_fora():
     assert html.index("intro-pecas.js") < html.index("intro.js")
     pecas = (web / "intro-pecas.js").read_text(encoding="utf-8")
     assert "exemplo" in pecas and '"tela"' not in pecas   # ".tela" é a classe das telas do app
+    assert 'id="montagem"' in html and 'id="montagem-pular"' in html
+    assert html.index('src="intro-pecas.js"') < html.index('src="montagem.js"')
 
 
 # ============================================================ executor

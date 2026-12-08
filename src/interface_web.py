@@ -28,6 +28,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from base_conhecimento import AVISO_GERAL, CATEGORIAS, FATOS_ENTRADA, FONTES, REGRAS, SAIDAS
 from coleta import coletar_tudo
 from coleta.ao_vivo import ler_ao_vivo
+from coleta.sensores import ler_sensores_ao_vivo
+import pecas_medidas
 import diagnostico
 from executar import explicar, porque
 import fatos_automaticos
@@ -94,7 +96,12 @@ def api_medir(_):
     interpretacao = fatos_automaticos.interpretar(medicoes)
     sessao["medicoes"], sessao["interpretacao"] = medicoes, interpretacao
     temperaturas = medicoes.get("temperaturas") or {}
+    try:
+        vivos = ler_sensores_ao_vivo()      # ventoinhas, uso da placa de vídeo e GHz (só para a montagem 3D)
+    except Exception:
+        vivos = None
     return {
+        "pecas": pecas_medidas.montar(medicoes, interpretacao, vivos),
         "administrador": medicoes.get("administrador"),
         "sistema": medicoes.get("sistema"),
         "achados": interpretacao["achados"],

@@ -33,8 +33,10 @@ LIMITES = {
 SAUDE_RUIM = {"Warning", "Unhealthy"}
 
 
-def _achado(lista, nivel, texto):
-    lista.append({"nivel": nivel, "texto": texto})
+def _achado(lista, nivel, texto, pecas=()):
+    """pecas: quais peças da montagem 3D o achado descreve (cpu, gpu, ram, disco, ventoinha,
+    bateria, windows, rede). Só serve para a tela mostrar o achado junto da peça certa."""
+    lista.append({"nivel": nivel, "texto": texto, "pecas": list(pecas)})
 
 
 def interpretar(medicoes, limites=LIMITES):
@@ -58,13 +60,13 @@ def interpretar(medicoes, limites=LIMITES):
         if uso >= limites["ram_alta"]:
             fatos["memoria_no_limite"] = True
             categorias.add("3")
-            _achado(achados, "atencao", f"Memória RAM em {uso:.0f}% de uso ({memoria['total_gb']} GB no total).")
+            _achado(achados, "atencao", f"Memória RAM em {uso:.0f}% de uso ({memoria['total_gb']} GB no total).", ("ram",))
         elif uso <= limites["ram_baixa"]:
             fatos["memoria_no_limite"] = False
-            _achado(achados, "ok", f"Memória RAM em {uso:.0f}% de uso ({memoria['total_gb']} GB no total).")
+            _achado(achados, "ok", f"Memória RAM em {uso:.0f}% de uso ({memoria['total_gb']} GB no total).", ("ram",))
         else:
             evidencia("memoria_no_limite", f"Agora a memória está em {uso:.0f}% de uso.")
-            _achado(achados, "ok", f"Memória RAM em {uso:.0f}% de uso ({memoria['total_gb']} GB no total).")
+            _achado(achados, "ok", f"Memória RAM em {uso:.0f}% de uso ({memoria['total_gb']} GB no total).", ("ram",))
 
     # ---- disco principal
     disco = m.get("disco")
@@ -74,13 +76,13 @@ def interpretar(medicoes, limites=LIMITES):
         if livre_pct < limites["disco_livre_pouco_pct"] or livre_gb < limites["disco_livre_pouco_gb"]:
             fatos["disco_quase_cheio"] = True
             categorias.add("3")
-            _achado(achados, "atencao", texto)
+            _achado(achados, "atencao", texto, ("disco",))
         elif livre_pct >= limites["disco_livre_ok_pct"] and livre_gb >= limites["disco_livre_ok_gb"]:
             fatos["disco_quase_cheio"] = False
-            _achado(achados, "ok", texto)
+            _achado(achados, "ok", texto, ("disco",))
         else:
             evidencia("disco_quase_cheio", texto)
-            _achado(achados, "atencao", texto)
+            _achado(achados, "atencao", texto, ("disco",))
 
     # ---- saúde dos discos (SMART) e contadores de erro
     problemas = []
@@ -94,22 +96,24 @@ def interpretar(medicoes, limites=LIMITES):
     if problemas:
         fatos["disco_alertas_ruidos"] = True
         categorias.add("5")
-        _achado(achados, "alerta", "Sinais de falha no armazenamento: " + "; ".join(problemas) + ".")
+        _achado(achados, "alerta", "Sinais de falha no armazenamento: " + "; ".join(problemas) + ".", ("disco",))
     elif m.get("saude_discos"):
-        _achado(achados, "ok", "O Windows considera todos os discos saudáveis.")
+        _achado(achados, "ok", "O Windows considera todos os discos saudáveis.", ("disco",))
 
     # ---- temperaturas (LibreHardwareMonitor)
     temperaturas = m.get("temperaturas") or {}
-    quentes = []
+    quentes, pecas_quentes = [], []
     cpu, gpu = temperaturas.get("cpu"), temperaturas.get("gpu")
     if cpu and cpu["maxima_c"] >= limites["cpu_quente_c"]:
         quentes.append(f"processador chegou a {cpu['maxima_c']:.0f} °C")
+        pecas_quentes.append("cpu")
     if gpu and gpu["maxima_c"] >= limites["gpu_quente_c"]:
         quentes.append(f"placa de vídeo chegou a {gpu['maxima_c']:.0f} °C")
+        pecas_quentes.append("gpu")
     if quentes:
         fatos["aquecimento_ou_ruido"] = True
         categorias.add("4")
-        _achado(achados, "alerta", "Temperatura alta: " + "; ".join(quentes) + ".")
+        _achado(achados, "alerta", "Temperatura alta: " + "; ".join(quentes) + ".", pecas_quentes)
     elif cpu or gpu:
         partes = []
         if cpu:
@@ -119,7 +123,7 @@ def interpretar(medicoes, limites=LIMITES):
         texto = "Temperaturas normais: " + "; ".join(partes) + "."
         if temperaturas.get("fonte"):
             texto += f" (lidas pela {temperaturas['fonte']})"
-        _achado(achados, "ok", texto)
+        _achado(achados, "ok", texto, [p for p, t in (("cpu", cpu), ("gpu", gpu)) if t])
         if temperaturas.get("fonte") == "biblioteca integrada":
             conselho = " Se o problema só aparece em jogos, rode o DiagnoPC logo depois de jogar, com o PC ainda quente."
         else:
@@ -134,44 +138,44 @@ def interpretar(medicoes, limites=LIMITES):
                  f"nos últimos {desligamentos['dias']} dias.")
         evidencia("desliga_sozinho", texto)
         categorias.add("4")
-        _achado(achados, "atencao", texto)
+        _achado(achados, "atencao", texto, ("windows",))
 
     # ---- inicialização (só evidência)
     inicio = m.get("ultima_inicializacao")
     if inicio and inicio["segundos"] >= limites["inicializacao_lenta_s"]:
         texto = f"A última inicialização do Windows levou cerca de {inicio['segundos']} segundos."
         evidencia("inicializacao_lenta", texto)
-        _achado(achados, "atencao", texto)
+        _achado(achados, "atencao", texto, ("windows",))
     programas = m.get("programas_inicializacao")
     if programas and programas["quantidade"] >= limites["muitos_programas_inicio"]:
         texto = f"{programas['quantidade']} programas iniciam junto com o Windows."
         evidencia("inicializacao_lenta", texto)
-        _achado(achados, "atencao", texto)
+        _achado(achados, "atencao", texto, ("windows",))
 
     # ---- processador e tempo ligado (só informação para a análise)
     processador = m.get("processador")
     if processador and processador["uso_percentual"] >= limites["cpu_uso_alto"]:
-        _achado(achados, "atencao", f"Processador em {processador['uso_percentual']:.0f}% de uso durante a medição.")
+        _achado(achados, "atencao", f"Processador em {processador['uso_percentual']:.0f}% de uso durante a medição.", ("cpu",))
     ligado = m.get("tempo_ligado")
     if ligado and ligado["horas_ligado"] >= limites["dias_sem_reiniciar"] * 24:
-        _achado(achados, "atencao", f"O computador está há {ligado['horas_ligado'] / 24:.0f} dias sem reiniciar.")
+        _achado(achados, "atencao", f"O computador está há {ligado['horas_ligado'] / 24:.0f} dias sem reiniciar.", ("windows",))
 
     # ---- bateria
     bateria = m.get("bateria") or {}
     if "saude_percentual" in bateria and bateria["saude_percentual"] < limites["bateria_gasta_pct"]:
-        _achado(achados, "atencao", f"A bateria guarda só {bateria['saude_percentual']}% da carga original.")
+        _achado(achados, "atencao", f"A bateria guarda só {bateria['saude_percentual']}% da carga original.", ("bateria",))
 
     # ---- internet
     internet = m.get("internet")
     if internet:
         if internet["alcanca_internet"] and internet["dns_funciona"]:
-            _achado(achados, "ok", "Internet funcionando neste computador durante o teste.")
+            _achado(achados, "ok", "Internet funcionando neste computador durante o teste.", ("rede",))
         else:
             texto = ("Sem acesso à internet durante o teste."
                      if not internet["alcanca_internet"]
                      else "A conexão existe, mas a tradução de nomes (DNS) falhou.")
             categorias.add("6")
-            _achado(achados, "atencao", texto)
+            _achado(achados, "atencao", texto, ("rede",))
             evidencia("falha_wifi", texto)
 
     return {"fatos": fatos, "evidencias": evidencias, "achados": achados, "categorias": categorias}

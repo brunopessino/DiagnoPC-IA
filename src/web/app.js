@@ -98,8 +98,11 @@ async function medir() {
   mostrarTela("tela-medicoes", 1);
   $("medindo").hidden = false;
   $("medicoes-resultado").hidden = true;
+  const montagem = window.DiagnoPCMontagem;    // montagem 3D (montagem.js); o app funciona sem ela
+  if (montagem) montagem.medindo();
   try {
     const dados = await api("/api/medir");
+    if (montagem) montagem.mostrar(dados.pecas);
     const n = dados.numeros;
     const grade = $("indicadores");
     limpar(grade);
@@ -142,6 +145,7 @@ async function medir() {
     $("medindo").hidden = true;
     $("medicoes-resultado").hidden = false;
   } catch (erro) {
+    if (montagem) montagem.esconder();
     $("medindo").hidden = true;
     $("medicoes-resultado").hidden = false;
     limpar($("lista-achados"));

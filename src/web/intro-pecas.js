@@ -122,6 +122,7 @@
       return { rotulo, led };
     });
     return { atualizar(d) {
+      if (!num(d.uso)) return;
       corpo.style.setProperty("--uso", `${Math.round(d.uso)}%`);
       pentes.forEach((p, i) => {
         p.rotulo.textContent = i === 0 ? `MEMÓRIA · ${br(d.total_gb)} GB` : `${br(d.uso)}% EM USO`;
@@ -215,7 +216,62 @@
     } };
   }
 
-  const CONSTRUTORES = { gpu: placaDeVideo, ram: memoriaRam, disco, ventoinha, bateria, rede: roteador, windows: monitor };
+  /* processador sozinho (a montagem usa este; a apresentação usa o chip grande da cena 3) */
+  function processador(corpo) {
+    const sub = caixa(150, 150, 6, "cpu-substrato", corpo, 0, 0, 0);
+    div("cpu-contatos", sub.faces.tras);
+    const tampa = caixa(112, 112, 10, "cpu-tampa", corpo, 0, 0, 8);
+    const marca = div("cpu-gravacao", tampa.faces.frente);
+    marca.textContent = "DiagnoPC";
+    const sub2 = div("cpu-gravacao-sub", tampa.faces.frente);
+    return { atualizar(d) {
+      sub2.textContent = typeof d.temp_c === "number" ? `${Math.round(d.temp_c)} °C` : "";
+      corpo.style.setProperty("--calor-peca", typeof d.temp_c === "number"
+        ? Math.min(1, Math.max(0, (d.temp_c - 35) / 55)).toFixed(2) : "0");
+    } };
+  }
+
+  /* SSD M.2: fica deitado na placa-mãe */
+  function m2(corpo) {
+    const placa = caixa(170, 34, 4, "m2", corpo);
+    const chips = div("m2-chips", placa.faces.frente);
+    for (let i = 0; i < 3; i++) div("m2-chip", chips);
+    const rotulo = div("m2-rotulo", placa.faces.frente);
+    div("m2-pente", placa.faces.frente);
+    return { atualizar(d) {
+      const ruim = ["Warning", "Unhealthy"].includes(d.saude);
+      rotulo.textContent = ruim ? "SSD · ATENÇÃO" : "SSD";
+      corpo.classList.toggle("ruim", ruim);
+    } };
+  }
+
+  /* placa-mãe: o "chão" da montagem, com soquete, slots e trilhas */
+  function placaMae(corpo) {
+    const placa = caixa(600, 460, 8, "placa-mae", corpo);
+    const f = placa.faces.frente;
+    const pontos = {};
+    [
+      ["trilhas", 0, 0, 600, 460],
+      ["soquete", 175, 120, 150, 150],
+      ["slot-ram", 80, 26, 320, 9], ["slot-ram", 80, 50, 320, 9],
+      ["slot-pcie", 105, 340, 340, 12],
+      ["slot-m2", 370, 216, 176, 38],
+      ["chipset", 470, 330, 80, 80],
+      ["io", 0, 70, 34, 180],
+      ["vrm", 160, 86, 180, 22],
+      ["bateria-cmos", 520, 140, 34, 34],
+    ].forEach(([classe, x, y, w, h]) => {
+      const e = div(`pm-${classe}`, f);
+      e.style.left = `${x}px`; e.style.top = `${y}px`; e.style.width = `${w}px`; e.style.height = `${h}px`;
+      if (classe === "slot-ram") return;
+      pontos[classe] = e;
+    });
+    const nome = div("pm-nome", f);
+    nome.textContent = "DiagnoPC · B-2026";
+    return { face: f, atualizar() {} };
+  }
+
+  const CONSTRUTORES = { cpu: processador, m2, placa: placaMae, gpu: placaDeVideo, ram: memoriaRam, disco, ventoinha, bateria, rede: roteador, windows: monitor };
   const ORDEM = ["gpu", "ram", "disco", "ventoinha", "bateria", "rede", "windows"];
 
   /* ---------- textos da ficha de cada peça ---------- */
@@ -356,5 +412,5 @@
     return { pecas, aplicar, ultimos: () => ultimos };
   }
 
-  window.DiagnoPCPecas = { montar, ficha, combinar, EXEMPLO, ORDEM };
+  window.DiagnoPCPecas = { montar, ficha, combinar, EXEMPLO, ORDEM, CONSTRUTORES, caixa, div };
 })();

@@ -7,6 +7,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="estilo.css">
   <link rel="stylesheet" href="intro.css">
+  <link rel="stylesheet" href="montagem.css">
 </head>
 <body>
   <!-- ============ APRESENTAÇÃO (a rolagem controla as animações) ============ -->
@@ -134,6 +135,38 @@
     <!-- ===================== MEDIÇÕES ===================== -->
     <section class="tela" id="tela-medicoes" hidden>
       <h1>Medições automáticas</h1>
+      <!-- Montagem 3D: o computador se remonta peça por peça com o resultado da medição (montagem.js) -->
+      <div class="montagem" id="montagem" hidden>
+        <div class="montagem-palco">
+          <div class="montagem-cena" aria-hidden="true"><div class="montagem-camera" id="montagem-camera"></div></div>
+          <div class="montagem-titulo" id="montagem-titulo" aria-hidden="true">
+            <p class="mt-kicker" id="montagem-kicker-medindo">Lendo os sensores…</p>
+            <p class="mt-kicker mt-pronto">Medição concluída</p>
+            <h2 class="mt-pronto">Agora o seu computador se remonta, peça por peça.</h2>
+            <p class="mt-pronto mt-dica">Role a página para encaixar cada peça <span aria-hidden="true">↓</span></p>
+          </div>
+          <div class="montagem-ficha" id="montagem-ficha" aria-hidden="true">
+            <div class="mf-corpo">
+              <p class="mf-topo"><span id="mf-kicker"></span> <span class="mf-estado" id="mf-estado"></span></p>
+              <p class="mf-nome" id="mf-nome"></p>
+              <p class="mf-numero"><span id="mf-numero"></span><small id="mf-unidade"></small></p>
+              <p class="mf-motivo" id="mf-motivo" hidden></p>
+              <ul class="mf-detalhes" id="mf-detalhes"></ul>
+              <ul class="mf-achados" id="mf-achados"></ul>
+            </div>
+          </div>
+          <div class="montagem-final" id="montagem-final" aria-hidden="true">
+            <p class="mt-kicker">Computador remontado</p>
+            <p class="mf-resumo" id="montagem-resumo"></p>
+            <div class="montagem-chips" id="montagem-chips"></div>
+            <button class="btn btn-principal" id="montagem-ver-lista" type="button" tabindex="-1">Ver a lista completa ↓</button>
+          </div>
+          <div class="montagem-pontos" id="montagem-pontos" aria-hidden="true"></div>
+          <button class="montagem-pular" id="montagem-pular" type="button">Pular para a lista</button>
+        </div>
+      </div>
+      <ul class="sr-only" id="montagem-texto"></ul>
+      <div class="montagem-grade" id="montagem-grade" hidden></div>
       <div class="carregando" id="medindo">
         <span class="pulso" aria-hidden="true"></span>
         <div>
@@ -143,7 +176,7 @@
       </div>
       <div id="medicoes-resultado" hidden>
         <p class="nota" id="nota-admin" hidden>Dica: abra como administrador para ler também os erros do disco, o tempo de inicialização e as temperaturas.</p>
-        <div class="indicadores" id="indicadores"></div>
+        <div class="indicadores" id="indicadores" hidden></div>
         <div class="cartao">
           <h2>O que foi encontrado</h2>
           <ul class="achados" id="lista-achados"></ul>
@@ -272,6 +305,7 @@
   </footer>
   <script src="app.js"></script>
   <script src="intro-pecas.js"></script>
+  <script src="montagem.js"></script>
   <script src="intro.js"></script>
 </body>
 </html>

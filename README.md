@@ -116,6 +116,22 @@ O programa tenta as IAs na ordem **Gemini → Groq → OpenRouter** (só as que 
 
 No Gemini, sem a variável `GEMINI_MODEL`, o programa tenta, em ordem: `gemini-3.5-flash`, `gemini-3.5-flash-lite`, `gemini-flash-lite-latest`, `gemini-flash-latest`, `gemini-2.5-flash` e `gemini-2.5-flash-lite`. Ele passa para o próximo quando um modelo não está liberado para a chave (404), está sem cota (429), sobrecarregado (5xx) ou demorando demais, e lembra o modelo que funcionou para a chamada seguinte. Se nenhum responder, a mensagem mostra o motivo de cada um. O `--testar-ia` mostra quais IAs e modelos funcionam com as suas chaves; para fixar um, use `GEMINI_MODEL` no `.env`.
 
+### Medição em 3D: o computador se remonta
+
+Depois que você clica em **Sim, medir este computador**, o resultado aparece como um computador se remontando enquanto você rola a página:
+
+1. enquanto mede, aparece só a placa-mãe vazia, com uma luz de leitura passando;
+2. ao rolar, cada peça desce e encaixa no lugar: processador no soquete, memória RAM nos slots, placa de vídeo, SSD (ou HD), ventoinha, bateria (só em notebook), monitor do Windows e roteador da internet;
+3. a câmera vai até cada peça e uma ficha mostra o que a medição leu e o que o diagnóstico concluiu dela, com a cor do estado (**ok**, **atenção**, **alerta** ou **não lido**);
+4. no fim, a câmera se afasta, mostra o PC completo com um resumo, e embaixo ficam as listas de sempre e o botão **Continuar**.
+
+![Placa de vídeo encaixada, com a ficha (números de demonstração)](docs/telas/montagem-peca.png)
+![Computador remontado com o resumo (números de demonstração)](docs/telas/montagem-final.png)
+
+- Os números são **só os da medição**: nada de exemplo. Peça que não pôde ser lida aparece apagada, com o motivo.
+- As peças e os achados de cada uma são montados em `src/pecas_medidas.py` e chegam pela rota `/api/medir` (campo `pecas`). O desenho fica em `src/web/montagem.js` e `montagem.css`.
+- Botão **Pular para a lista** a qualquer momento. Com o movimento reduzido ligado no Windows, o PC já aparece montado e as fichas ficam em grade.
+
 ### Apresentação de abertura
 
 Na primeira vez que a interface abre, aparece uma apresentação controlada pela rolagem do mouse (ou pelo dedo, no celular). Ela conta em 7 cenas o que o DiagnoPC faz: o PC liga, a energia corre pelas trilhas da placa, o processador aparece em 3D e se abre em camadas (tampa metálica, núcleos, substrato e pinos), as peças aparecem em 3D uma de cada vez, com os números deste computador naquele momento (placa de vídeo, memória RAM, disco, ventoinha, bateria nos notebooks, internet e Windows) e depois se juntam em volta do processador, a energia passa por Medir → Entender → Decidir, a linha do monitor cardíaco vira o ícone da logo e, por fim, o fundo encolhe até virar a barra do topo, a logo pousa no lugar dela e o painel real sobe por baixo.
@@ -134,7 +150,7 @@ Na primeira vez que a interface abre, aparece uma apresentação controlada pela
 
 ```bash
 python tests/test_sistema.py      # 19 testes do motor de regras original
-python tests/test_ia_e_coleta.py  # 64 testes das partes novas
+python tests/test_ia_e_coleta.py  # 66 testes das partes novas
 ```
 
 Nenhum teste usa internet nem a chave real: as respostas da API e do LibreHardwareMonitor são simuladas. Eles cobrem a leitura dos sensores, a conversão de medições em fatos, a validação da IA, o filtro de segurança, a troca de modelo e de IA quando uma falha, a chave fora da URL e o fluxo completo de um disco com falha.
@@ -147,7 +163,9 @@ src/
   interface_web.py        servidor da interface no navegador (só localhost)
   web/                    telas: index.html, estilo.css, app.js
                           apresentação: intro.js, intro-pecas.js (peças 3D), intro.css
+                          medição em 3D: montagem.js, montagem.css
   diagnostico.py          junta medições, IA e regras
+  pecas_medidas.py        medição -> peças da montagem 3D (estado e achados de cada peça)
   fatos_automaticos.py    medições -> fatos e evidências (com os LIMITES)
   instalar_sensores.py    baixa o LibreHardwareMonitor oficial para ferramentas/
   coleta/
