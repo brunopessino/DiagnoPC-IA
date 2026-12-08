@@ -616,6 +616,50 @@ def test_aviso_quando_ia_discorda():
     assert diagnostico.comparar(resultado, {"concorda": True}) == ""
 
 
+# ============================================================ interface web
+def test_interface_aceita_so_localhost():
+    import interface_web as web
+    assert web.host_permitido("localhost:8000") and web.host_permitido("127.0.0.1:8001")
+    assert not web.host_permitido("evil.com") and not web.host_permitido("localhost.evil.com:8000")
+    assert not web.host_permitido(None)
+
+
+def test_interface_fluxo_completo_pela_api():
+    import interface_web as web
+    original_coleta, original_perguntar = web.coletar_tudo, provedores.perguntar_json
+    web.coletar_tudo = lambda avisar=None: medicoes_base(
+        saude_discos=[{"nome": "HD", "tipo": "HDD", "saude": "Unhealthy", "estado": ""}])
+    respostas = [
+        ({"resumo": "PC lento", "categorias": ["3"], "fatos": {"lentidao_geral": "sim", "inventado": "sim"},
+          "detalhes": []}, "fake"),
+        ({"causas": [{"causa": "Disco falhando", "chance": "alta"}],
+          "passos": ["Faça backup", "Use a limpeza de disco"], "concorda_com_triagem": True}, "fake"),
+    ]
+    provedores.perguntar_json = lambda prompt: respostas.pop(0)
+    try:
+        web.api_inicio({})
+        medido = web.api_medir({})
+        assert any("Unhealthy" in a["texto"] for a in medido["achados"])
+        entendido = web.api_entender({"relato": "meu pc ta lento"})
+        assert entendido["usou_ia"] and entendido["descartados"] == 1
+        fatos = {f["fato"]: f["valor"] for f in entendido["fatos"]}
+        categorias = web.api_categorias({"categorias_ia": entendido["categorias"]})["categorias"]
+        assert categorias[0] == "3" and "5" in categorias
+        resultado = web.api_resultado({"fatos": fatos})
+        assert resultado["conclusao"] == "BACKUP_E_INTERROMPER"
+        analise = web.api_analisar({})
+        assert analise["ok"] and analise["passos"] == ["Faça backup"]
+    finally:
+        web.coletar_tudo, provedores.perguntar_json = original_coleta, original_perguntar
+
+
+def test_interface_descarta_fatos_inventados_enviados_pela_tela():
+    import interface_web as web
+    web.api_inicio({})
+    assert web.limpar_fatos({"lentidao_geral": True, "hack": True, "desliga_sozinho": "sim"}) == \
+        {"lentidao_geral": True}
+
+
 # ============================================================ executor
 def main():
     testes = [(nome, f) for nome, f in globals().items() if nome.startswith("test_") and callable(f)]

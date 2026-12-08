@@ -5,6 +5,18 @@ O DiagnoPC IA **mede sozinho a saúde do computador**, **entende o problema desc
 
 > **Princípio do projeto:** a IA ajuda a entender e a explicar, mas **quem decide o encaminhamento são as regras**. Tudo o que a IA devolve é conferido pelo código antes de ser usado.
 
+## Telas
+
+> Imagens geradas com dados de exemplo.
+
+| Medições automáticas | O que a IA entendeu |
+|---|---|
+| ![Medições](docs/telas/medicoes.png) | ![Relato e IA](docs/telas/relato-ia.png) |
+
+| Resultado: regras + análise da IA |
+|---|
+| ![Resultado](docs/telas/resultado.png) |
+
 ## O que mudou em relação ao DiagnoPC original
 
 | | DiagnoPC (A4) | DiagnoPC IA |
@@ -81,10 +93,15 @@ Uma medição só **confirma** um fato quando é clara. Quando é só uma pista,
 
 ## Como usar
 
-Clique duas vezes em **`Abrir DiagnoPC IA.bat`**. Ele pede permissão de administrador e abre o programa. Pelo terminal:
+Clique duas vezes em **`Abrir DiagnoPC IA.bat`**. Ele pede permissão de administrador e abre a **interface no navegador** (`http://localhost:8000`). Deixe a janela preta aberta enquanto usa; para desligar, feche-a. A versão de terminal fica em **`Abrir DiagnoPC IA (terminal).bat`**.
+
+A interface segue o mesmo fluxo do terminal: medições → relato → a IA entende e você confere → perguntas que faltam → resultado das regras → análise da IA → relatório. Ela escuta só em `127.0.0.1`, recusa outros endereços no cabeçalho `Host` e exige o cabeçalho `X-DiagnoPC` em toda chamada da API, para nenhuma página da internet usar o seu DiagnoPC (nem as suas chaves) por trás. Todo texto vindo da IA entra na página como texto, nunca como HTML.
+
+Pelo terminal:
 
 ```bash
-python src/app.py               # diagnóstico completo (medições + IA + regras)
+python src/interface_web.py     # interface no navegador
+python src/app.py               # diagnóstico completo no terminal (medições + IA + regras)
 python src/app.py --sem-ia      # sem IA (medições + regras)
 python src/app.py --so-coleta   # só mostra as medições do computador
 python src/app.py --modelos     # lista os modelos de IA que a sua chave enxerga
@@ -103,7 +120,7 @@ No Gemini, sem a variável `GEMINI_MODEL`, o programa tenta, em ordem: `gemini-3
 
 ```bash
 python tests/test_sistema.py      # 19 testes do motor de regras original
-python tests/test_ia_e_coleta.py  # 57 testes das partes novas
+python tests/test_ia_e_coleta.py  # 60 testes das partes novas
 ```
 
 Nenhum teste usa internet nem a chave real: as respostas da API e do LibreHardwareMonitor são simuladas. Eles cobrem a leitura dos sensores, a conversão de medições em fatos, a validação da IA, o filtro de segurança, a troca de modelo e de IA quando uma falha, a chave fora da URL e o fluxo completo de um disco com falha.
@@ -113,6 +130,8 @@ Nenhum teste usa internet nem a chave real: as respostas da API e do LibreHardwa
 ```text
 src/
   app.py                  programa principal (tela do terminal)
+  interface_web.py        servidor da interface no navegador (só localhost)
+  web/                    telas: index.html, estilo.css, app.js
   diagnostico.py          junta medições, IA e regras
   fatos_automaticos.py    medições -> fatos e evidências (com os LIMITES)
   instalar_sensores.py    baixa o LibreHardwareMonitor oficial para ferramentas/
@@ -133,7 +152,9 @@ src/
 tests/
   test_sistema.py         testes originais
   test_ia_e_coleta.py     testes das partes novas
-Abrir DiagnoPC IA.bat     atalho para Windows (pede administrador)
+Abrir DiagnoPC IA.bat     abre a interface (pede administrador)
+Abrir DiagnoPC IA (terminal).bat   versão de terminal
+docs/telas/               imagens da interface
 .env.example              modelo do arquivo da chave
 ```
 
@@ -143,7 +164,6 @@ Abrir DiagnoPC IA.bat     atalho para Windows (pede administrador)
 - As leituras de disco, eventos e bateria dependem do Windows e do fabricante; o que não puder ser lido aparece como indisponível.
 - Pela biblioteca integrada, a temperatura é medida durante o diagnóstico (algumas leituras seguidas). Para pegar o pico do jogo, rode o DiagnoPC logo depois de jogar, ou deixe o aplicativo LibreHardwareMonitor aberto durante o jogo (plano B), que guarda a máxima.
 - A IA pode errar. Por isso a decisão é das regras e a resposta da IA passa por validação e filtro.
-- A interface web do DiagnoPC original ainda não foi adaptada; esta versão roda no terminal.
 
 ## Uso de IA no desenvolvimento
 

@@ -120,8 +120,12 @@ def interpretar(medicoes, limites=LIMITES):
         if temperaturas.get("fonte"):
             texto += f" (lidas pela {temperaturas['fonte']})"
         _achado(achados, "ok", texto)
-        evidencia("aquecimento_ou_ruido", texto + " Se o problema só aparece em jogos, "
-                  "deixe o LibreHardwareMonitor aberto enquanto joga para registrar a máxima.")
+        if temperaturas.get("fonte") == "biblioteca integrada":
+            conselho = " Se o problema só aparece em jogos, rode o DiagnoPC logo depois de jogar, com o PC ainda quente."
+        else:
+            conselho = (" Se o problema só aparece em jogos, deixe o LibreHardwareMonitor aberto "
+                        "enquanto joga para registrar a máxima.")
+        evidencia("aquecimento_ou_ruido", texto + conselho)
 
     # ---- desligamentos inesperados (só evidência)
     desligamentos = m.get("desligamentos_inesperados")

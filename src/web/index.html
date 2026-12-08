@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DiagnoPC IA</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <button class="marca" id="btn-marca" type="button" title="Voltar ao início">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><polyline points="2,17 9,17 12,9 17,25 21,13 24,17 30,17"/></svg>
+      </span>
+      <span class="marca-texto">Diagno<b>PC</b> <span class="marca-ia">IA</span></span>
+    </button>
+    <span class="status-ia" id="status-ia">verificando IAs…</span>
+  </header>
+
+  <nav class="etapas" aria-label="Etapas do diagnóstico">
+    <ol>
+      <li data-etapa="1"><span>1</span> Medições</li>
+      <li data-etapa="2"><span>2</span> Relato</li>
+      <li data-etapa="3"><span>3</span> Perguntas</li>
+      <li data-etapa="4"><span>4</span> Resultado</li>
+    </ol>
+  </nav>
+
+  <main id="conteudo" class="conteudo">
+
+    <!-- ===================== INÍCIO ===================== -->
+    <section class="tela" id="tela-inicio">
+      <div class="hero">
+        <p class="sobretitulo">Triagem de computadores com Windows</p>
+        <h1>O que está acontecendo com o seu computador?</h1>
+        <p class="lead">O DiagnoPC IA mede a saúde do hardware, entende o problema com as suas palavras e usa
+          regras baseadas em fabricantes para dizer o primeiro passo seguro.</p>
+      </div>
+      <div class="cartao pergunta-inicial">
+        <h2>O problema é neste computador?</h2>
+        <p class="suave">Se for, o DiagnoPC mede memória, disco, temperaturas e registros do Windows antes de perguntar qualquer coisa.</p>
+        <div class="botoes">
+          <button class="btn btn-principal" id="btn-medir" type="button">Sim, medir este computador</button>
+          <button class="btn btn-secundario" id="btn-pular" type="button">Não, é outro computador</button>
+        </div>
+      </div>
+      <p class="aviso-rodape" id="aviso-geral"></p>
+    </section>
+
+    <!-- ===================== MEDIÇÕES ===================== -->
+    <section class="tela" id="tela-medicoes" hidden>
+      <h1>Medições automáticas</h1>
+      <div class="carregando" id="medindo">
+        <span class="pulso" aria-hidden="true"></span>
+        <div>
+          <strong>Medindo o computador…</strong>
+          <p class="suave">Memória, processador, discos, registros do Windows, internet e temperaturas. Leva alguns segundos.</p>
+        </div>
+      </div>
+      <div id="medicoes-resultado" hidden>
+        <p class="nota" id="nota-admin" hidden>Dica: abra como administrador para ler também os erros do disco, o tempo de inicialização e as temperaturas.</p>
+        <div class="indicadores" id="indicadores"></div>
+        <div class="cartao">
+          <h2>O que foi encontrado</h2>
+          <ul class="achados" id="lista-achados"></ul>
+          <p class="suave pequeno" id="indisponivel"></p>
+        </div>
+        <div class="cartao" id="cartao-fatos-medidos" hidden>
+          <h2>Confirmado pela medição</h2>
+          <p class="suave">Estes pontos não serão perguntados.</p>
+          <ul class="lista-simples" id="fatos-medidos"></ul>
+        </div>
+        <div class="botoes direita">
+          <button class="btn btn-principal" id="btn-ir-relato" type="button">Continuar</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== RELATO ===================== -->
+    <section class="tela" id="tela-relato" hidden>
+      <h1>Descreva o problema</h1>
+      <div class="cartao">
+        <label for="relato" class="rotulo">Conte com suas palavras o que está acontecendo</label>
+        <p class="suave">Quando começou, quando acontece, o que você já tentou. Não escreva senhas nem dados pessoais.</p>
+        <textarea id="relato" rows="5" maxlength="2000"
+          placeholder="Ex.: meu PC às vezes desliga sozinho quando estou jogando e a ventoinha fica bem barulhenta, começou faz umas duas semanas"></textarea>
+        <p class="suave pequeno" id="info-ia-relato"></p>
+        <div class="botoes direita">
+          <button class="btn btn-secundario" id="btn-sem-relato" type="button">Pular o relato</button>
+          <button class="btn btn-principal" id="btn-enviar-relato" type="button">Analisar relato</button>
+        </div>
+      </div>
+      <div class="carregando" id="ia-pensando" hidden>
+        <span class="pulso" aria-hidden="true"></span>
+        <div><strong>A IA está lendo o seu relato…</strong>
+          <p class="suave">Se uma IA estiver ocupada, o DiagnoPC tenta a próxima automaticamente.</p></div>
+      </div>
+      <div id="entendimento" hidden>
+        <div class="cartao destaque-ia">
+          <p class="sobretitulo">O que a IA entendeu</p>
+          <p class="resumo-ia" id="resumo-ia"></p>
+          <ul class="lista-simples" id="detalhes-ia"></ul>
+          <div id="conflitos-ia"></div>
+        </div>
+        <div class="cartao" id="cartao-confirmar" hidden>
+          <h2>Confira antes de continuar</h2>
+          <p class="suave">A IA marcou estas respostas a partir do seu relato. Corrija o que estiver errado.</p>
+          <div id="fatos-ia"></div>
+        </div>
+        <p class="suave pequeno" id="rodape-ia"></p>
+        <div class="botoes direita">
+          <button class="btn btn-principal" id="btn-confirmar-ia" type="button">Confirmar e continuar</button>
+        </div>
+      </div>
+      <div class="cartao aviso-erro" id="erro-ia" hidden></div>
+    </section>
+
+    <!-- ===================== CATEGORIAS ===================== -->
+    <section class="tela" id="tela-categorias" hidden>
+      <h1>Qual é o problema principal?</h1>
+      <p class="suave">Escolha uma ou mais opções.</p>
+      <div class="grade-categorias" id="lista-categorias"></div>
+      <div class="botoes direita">
+        <button class="btn btn-principal" id="btn-categorias-ok" type="button" disabled>Continuar</button>
+      </div>
+    </section>
+
+    <!-- ===================== PERGUNTAS ===================== -->
+    <section class="tela" id="tela-perguntas" hidden>
+      <h1>Só mais algumas perguntas</h1>
+      <div class="cartao pergunta">
+        <p class="sobretitulo" id="categoria-pergunta"></p>
+        <h2 id="texto-pergunta"></h2>
+        <div class="dicas" id="dicas" hidden></div>
+        <div class="botoes respostas">
+          <button class="btn btn-resposta" data-valor="sim" type="button">Sim</button>
+          <button class="btn btn-resposta" data-valor="nao" type="button">Não</button>
+          <button class="btn btn-resposta" data-valor="nao_sei" type="button">Não sei</button>
+        </div>
+      </div>
+      <p class="suave pequeno" id="contador-perguntas"></p>
+    </section>
+
+    <!-- ===================== RESULTADO ===================== -->
+    <section class="tela" id="tela-resultado" hidden>
+      <h1>Resultado</h1>
+      <div class="faixa-resultado" id="faixa-resultado">
+        <p class="sobretitulo">Encaminhamento principal (decisão das regras)</p>
+        <h2 id="encaminhamento"></h2>
+        <p id="descricao-encaminhamento"></p>
+      </div>
+      <div id="grupos"></div>
+      <details class="cartao trilha">
+        <summary>Ver a trilha completa do motor de regras</summary>
+        <pre id="trilha"></pre>
+      </details>
+
+      <div class="cartao destaque-ia" id="analise">
+        <p class="sobretitulo">Análise da IA · explicação complementar</p>
+        <div class="carregando dentro" id="analisando">
+          <span class="pulso" aria-hidden="true"></span>
+          <div><strong>A IA está analisando o resultado…</strong></div>
+        </div>
+        <div id="analise-conteudo" hidden>
+          <h3>Causas prováveis</h3>
+          <ol class="causas" id="causas"></ol>
+          <h3>Passos sugeridos</h3>
+          <ol class="passos" id="passos"></ol>
+          <p class="nota-seguranca" id="removidos" hidden></p>
+          <p class="comentario-ia" id="comentario-ia"></p>
+          <p class="aviso-discorda" id="discorda" hidden></p>
+          <p class="suave pequeno" id="modelo-analise"></p>
+        </div>
+        <p class="suave" id="analise-indisponivel" hidden></p>
+      </div>
+
+      <div class="botoes direita">
+        <span class="suave pequeno" id="salvo"></span>
+        <button class="btn btn-secundario" id="btn-salvar" type="button">Salvar relatório</button>
+        <button class="btn btn-principal" id="btn-novo" type="button">Novo diagnóstico</button>
+      </div>
+      <p class="aviso-rodape" id="aviso-resultado"></p>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    DiagnoPC IA · triagem, não diagnóstico definitivo · as regras têm prioridade sobre a IA
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>
