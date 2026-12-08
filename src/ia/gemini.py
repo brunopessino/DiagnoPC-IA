@@ -20,13 +20,21 @@ import urllib.error
 import urllib.request
 
 URL_BASE = "https://generativelanguage.googleapis.com/v1beta"
-MODELOS_PADRAO = ("gemini-flash-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite")
+# Ordem de tentativa. O Google às vezes lista um modelo mas não o libera para contas
+# novas (responde 404); por isso há vários. Para fixar um, use a variável GEMINI_MODEL.
+MODELOS_PADRAO = (
+    "gemini-flash-latest", "gemini-3.5-flash", "gemini-flash-lite-latest",
+    "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite",
+)
 # Erros do lado do Google que costumam ser passageiros (sobrecarga, instabilidade):
 # nesses casos vale tentar o próximo modelo da lista
 ERROS_TEMPORARIOS = (500, 502, 503, 504)
 # Erros em que faz sentido passar para o próximo modelo
 ERROS_TENTAR_PROXIMO = (404, 429) + ERROS_TEMPORARIOS
-PASTA_PROJETO =os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PASTA_PROJETO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+_modelo_que_funcionou = None  # lembrado durante a execução para a segunda chamada ir direto nele
 
 
 class ErroIA(Exception):
@@ -81,10 +89,10 @@ def _mensagem_erro_http(erro):
     if erro.code == 429:
         return "a cota gratuita da IA acabou por agora. Tente mais tarde."
     if erro.code == 404:
-        return "o modelo de IA não foi encontrado."
+        return "modelo não liberado para esta chave (erro 404)."
     if erro.code in ERROS_TEMPORARIOS:
-        return "os modelos de IA estão sobrecarregados agora. Tente de novo em alguns minutos."
-    return f"a API respondeu com erro {erro.code}. {detalhe}".strip()
+        return f"modelo sobrecarregado agora (erro {erro.code})."
+    return f"a API respondeu com erro {erro.code}. {detalhe[:200]}".strip()
 
 
 def extrair_json(texto):
@@ -127,20 +135,51 @@ def perguntar_json(prompt, abrir=urllib.request.urlopen, tempo_limite=60):
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {"temperature": 0.2},
     }
-    ultimo_erro = "nenhum modelo disponível."
-    for modelo in modelos_a_tentar():
+    global _modelo_que_funcionou
+    falhas = []
+    candidatos = list(modelos_a_tentar())
+    if _modelo_que_funcionou in candidatos:  # começa pelo que já respondeu nesta execução
+        candidatos.remove(_modelo_que_funcionou)
+        candidatos.insert(0, _modelo_que_funcionou)
+    for modelo in candidatos:
         url = f"{URL_BASE}/models/{modelo}:generateContent"
         try:
             resposta = _requisicao(url, chave, corpo, tempo_limite, abrir)
         except urllib.error.HTTPError as erro:
-            ultimo_erro = _mensagem_erro_http(erro)
+            mensagem = _mensagem_erro_http(erro)
             if erro.code in ERROS_TENTAR_PROXIMO:
+                falhas.append(f"{modelo}: {mensagem}")
                 continue
-            raise ErroIA(ultimo_erro)
+            raise ErroIA(mensagem)
         except (urllib.error.URLError, TimeoutError, OSError):
             raise ErroIA("não foi possível falar com a API (sem internet ou tempo esgotado).")
+        _modelo_que_funcionou = modelo
         return extrair_json(texto_da_resposta(resposta)), modelo
-    raise ErroIA(ultimo_erro)
+    if falhas and all("sobrecarregado" in f for f in falhas):
+        raise ErroIA("os modelos de IA estão sobrecarregados agora. Tente de novo em alguns minutos.")
+    raise ErroIA("nenhum modelo de IA respondeu. " + " | ".join(falhas))
+
+
+def testar_modelos(abrir=urllib.request.urlopen):
+    """
+    Manda uma pergunta mínima para cada modelo da lista e devolve [(modelo, resultado)].
+    Serve para descobrir quais modelos a sua chave consegue usar de verdade.
+    """
+    chave = obter_chave()
+    if not chave:
+        raise ErroIA("a chave GEMINI_API_KEY não está configurada.")
+    corpo = {"contents": [{"role": "user", "parts": [{"text": 'Responda apenas: {"ok": true}'}]}],
+             "generationConfig": {"temperature": 0}}
+    resultados = []
+    for modelo in modelos_a_tentar():
+        try:
+            _requisicao(f"{URL_BASE}/models/{modelo}:generateContent", chave, corpo, 30, abrir)
+            resultados.append((modelo, "OK, funcionando"))
+        except urllib.error.HTTPError as erro:
+            resultados.append((modelo, _mensagem_erro_http(erro)))
+        except (urllib.error.URLError, TimeoutError, OSError):
+            resultados.append((modelo, "sem resposta (internet ou tempo esgotado)"))
+    return resultados
 
 
 def listar_modelos(abrir=urllib.request.urlopen):

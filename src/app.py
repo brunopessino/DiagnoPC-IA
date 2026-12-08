@@ -5,7 +5,8 @@ Como rodar (a partir da pasta do projeto):
     python src/app.py               -> diagnóstico completo (medições + IA + regras)
     python src/app.py --sem-ia      -> diagnóstico sem IA (medições + regras)
     python src/app.py --so-coleta   -> só mostra as medições do computador
-    python src/app.py --modelos     -> lista os modelos de IA que a sua chave pode usar
+    python src/app.py --modelos     -> lista os modelos de IA que a sua chave enxerga
+    python src/app.py --testar-ia   -> testa de verdade cada modelo da lista de tentativas
     python src/executar.py          -> DiagnoPC original (só perguntas), sem mudanças
 
 Etapas do diagnóstico completo:
@@ -290,6 +291,13 @@ def main(argumentos):
         diagnostico_completo(usar_ia=False)
     elif argumentos[0] == "--so-coleta":
         etapa_medicoes()
+    elif argumentos[0] == "--testar-ia":
+        print("Testando cada modelo da lista (uma pergunta mínima para cada)...\n")
+        try:
+            for modelo, resultado in gemini.testar_modelos():
+                print(f"  {modelo:<28} {resultado}")
+        except gemini.ErroIA as erro:
+            print(f"Erro: {erro}")
     elif argumentos[0] == "--modelos":
         try:
             for nome in gemini.listar_modelos():

@@ -52,6 +52,7 @@ def erro_http(codigo, mensagem=""):
 
 def abridor(*respostas, registro=None):
     """Devolve as respostas em ordem; uma exceção na lista é levantada."""
+    gemini._modelo_que_funcionou = None  # cada teste começa sem modelo lembrado
     fila = list(respostas)
 
     def abrir(pedido, timeout=None):
@@ -258,12 +259,44 @@ def test_modelo_sobrecarregado_tenta_o_proximo():
 
 
 def test_todos_sobrecarregados_da_mensagem_em_portugues():
-    abrir = abridor(erro_http(503), erro_http(503), erro_http(503))
+    abrir = abridor(*[erro_http(503) for _ in gemini.MODELOS_PADRAO])
     try:
         gemini.perguntar_json("oi", abrir=abrir)
         assert False, "deveria falhar"
     except gemini.ErroIA as erro:
         assert "sobrecarregados" in str(erro)
+
+
+def test_falhas_diferentes_mostram_cada_modelo():
+    erros = [erro_http(503)] + [erro_http(404) for _ in gemini.MODELOS_PADRAO[1:]]
+    try:
+        gemini.perguntar_json("oi", abrir=abridor(*erros))
+        assert False, "deveria falhar"
+    except gemini.ErroIA as erro:
+        texto = str(erro)
+        assert gemini.MODELOS_PADRAO[0] in texto and "sobrecarregado" in texto
+        assert gemini.MODELOS_PADRAO[-1] in texto and "404" in texto
+
+
+def test_segunda_chamada_comeca_pelo_modelo_que_funcionou():
+    abrir = abridor(erro_http(404), resposta_gemini({"a": 1}))
+    gemini.perguntar_json("oi", abrir=abrir)  # funcionou no segundo modelo
+    registro = []
+    fila = [resposta_gemini({"b": 2})]
+
+    def abrir2(pedido, timeout=None):
+        registro.append(pedido.full_url)
+        return RespostaFalsa(fila.pop(0))
+    objeto, modelo = gemini.perguntar_json("oi", abrir=abrir2)
+    assert modelo == gemini.MODELOS_PADRAO[1] and len(registro) == 1
+
+
+def test_testar_modelos_mostra_cada_resultado():
+    respostas = [erro_http(404), resposta_gemini({"ok": True})] + \
+        [erro_http(503) for _ in gemini.MODELOS_PADRAO[2:]]
+    resultados = gemini.testar_modelos(abrir=abridor(*respostas))
+    assert len(resultados) == len(gemini.MODELOS_PADRAO)
+    assert "404" in resultados[0][1] and resultados[1][1].startswith("OK")
 
 
 def test_chave_recusada_para_na_hora():
