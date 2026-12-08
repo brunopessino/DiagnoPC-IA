@@ -212,7 +212,10 @@ def montar_relatorio(medicoes, interpretacao, relato, entendimento, conflitos, r
     for conflito in conflitos:
         partes.append(f"  [!] {conflito}")
     partes.append("")
-    partes.append(explicar(resultado, "TRIAGEM POR REGRAS (trilha completa do motor de inferência)"))
+    # A explicação do DiagnoPC original já termina com o aviso; aqui ele sai do meio
+    # e fica só no fim do relatório, para não aparecer duas vezes.
+    trilha = explicar(resultado, "TRIAGEM POR REGRAS (trilha completa do motor de inferência)")
+    partes.append(trilha.replace(f"\nAviso: {AVISO_GERAL}", ""))
     if analise:
         partes.append("\nANÁLISE DA IA")
         for causa in analise["causas"]:

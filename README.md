@@ -98,7 +98,7 @@ No Gemini, sem a variável `GEMINI_MODEL`, o programa tenta, em ordem: `gemini-f
 
 ```bash
 python tests/test_sistema.py      # 19 testes do motor de regras original
-python tests/test_ia_e_coleta.py  # 43 testes das partes novas
+python tests/test_ia_e_coleta.py  # 44 testes das partes novas
 ```
 
 Nenhum teste usa internet nem a chave real: as respostas da API e do LibreHardwareMonitor são simuladas. Eles cobrem a leitura dos sensores, a conversão de medições em fatos, a validação da IA, o filtro de segurança, a troca de modelo e de IA quando uma falha, a chave fora da URL e o fluxo completo de um disco com falha.

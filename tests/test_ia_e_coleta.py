@@ -460,6 +460,17 @@ def test_disco_com_falha_medido_leva_a_backup_e_ia_nao_manda_limpar():
     assert analise["passos_removidos"] == ["Rode a limpeza de disco"]
 
 
+def test_relatorio_tem_o_aviso_uma_vez_so():
+    import app
+    from base_conhecimento import AVISO_GERAL
+    interp = fa.interpretar(medicoes_base())
+    resultado = diagnostico.diagnosticar({"desliga_sozinho": True, "ocorre_durante_carga": True,
+                                          "aquecimento_ou_ruido": True})
+    texto = app.montar_relatorio(None, interp, "relato", None, [], resultado, None, "")
+    assert texto.count(AVISO_GERAL) == 1
+    assert "R11" in texto
+
+
 def test_aviso_quando_ia_discorda():
     resultado = diagnostico.diagnosticar({"inicializacao_lenta": True})
     assert diagnostico.comparar(resultado, {"concorda": False})
